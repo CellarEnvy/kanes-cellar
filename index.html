@@ -203,13 +203,13 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .overflow{overflow-x:auto}
 </style>
 <style>
-#signin{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px))}
-#signin[hidden]{display:none}
-#signin .si-card{width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center}
-#signin .si-card img{align-self:center}
-#signin h1{font-family:var(--font-heading);font-weight:600;letter-spacing:-0.02em;font-size:28px;margin:0}
-#signin .field{text-align:left}
-#signin .field input{height:48px;font-size:17px}
+#signin,#setpw{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px))}
+#signin[hidden],#setpw[hidden]{display:none}
+#signin .si-card,#setpw .si-card{width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center}
+#signin .si-card,#setpw .si-card img{align-self:center}
+#signin h1,#setpw h1{font-family:var(--font-heading);font-weight:600;letter-spacing:-0.02em;font-size:28px;margin:0}
+#signin .field,#setpw .field{text-align:left}
+#signin .field input,#setpw .field input{height:48px;font-size:17px}
 </style>
 </head>
 <body>
@@ -355,10 +355,13 @@ async function loadAll(){
   S.wines = Object.fromEntries(w.data.map(x=>[x.id, x.data]));
   S.racks = Object.fromEntries(r.data.map(x=>[x.id, x.data]));
   S.ready = true; lsSave(); render();
-  if(!r.data.length){ for(const [id, rk] of Object.entries(defaultRacks())) await save("racks", id, rk); }
+  if(!r.data.length && !w.data.length){ for(const [id, rk] of Object.entries(defaultRacks())) await save("racks", id, rk); }
 }
+function setTitle(name){ const h=document.getElementById("title"); if(h && h.firstChild && h.firstChild.nodeType===3) h.firstChild.nodeValue = name; document.title = name; }
 async function startSession(session){
   me = session.user; S.mode = "cloud"; hideSignIn();
+  setTitle(me.user_metadata?.cellar_name || "Kane's Cellar");
+  if(AUTH_FLOW) showSetPassword(false);
   await loadAll();
   sb.channel("cellar")
     .on("postgres_changes", { event:"*", schema:"public", table:"wines" }, ev=>applyChange("wines", ev))
@@ -370,6 +373,7 @@ function applyChange(coll, ev){
   const row = ev.new; if(!row?.id || writing[coll+row.id]) return;
   S[coll][row.id] = row.data; lsSave(); render();
 }
+const AUTH_FLOW = (/[#&?]type=(invite|recovery)/.exec(location.hash + location.search) || [])[1] || null;
 async function initStore(){
   lsLoad(); // cached copy for the first frame
   if(Object.keys(S.wines).length) { S.ready = true; render(); }
@@ -380,7 +384,7 @@ async function initStore(){
   sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession:true, autoRefreshToken:true, detectSessionInUrl:true } });
   const { data } = await sb.auth.getSession();
   if(data.session) await startSession(data.session); else showSignIn();
-  sb.auth.onAuthStateChange((evt, session)=>{ if(evt==="SIGNED_IN" && session && !me) startSession(session); if(evt==="SIGNED_OUT"){ me=null; showSignIn(); } });
+  sb.auth.onAuthStateChange((evt, session)=>{ if(evt==="PASSWORD_RECOVERY") showSetPassword(false); if(evt==="SIGNED_IN" && session && !me) startSession(session); if(evt==="SIGNED_OUT"){ me=null; showSignIn(); } });
   document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && me) loadAll(); });
 }
 
@@ -391,7 +395,7 @@ function showSignIn(){
     el = document.createElement("div"); el.id = "signin";
     el.innerHTML = `<form class="si-card" autocomplete="on">
       <img src="icons/icon-180.png" alt="" width="72" height="72" style="border-radius:18px">
-      <h1>Kane's Cellar</h1>
+      <h1>Cellar</h1>
       <p class="sub" id="siMsg">Sign in to open your cellar.</p>
       <div class="field"><label for="siEmail">Email</label><input id="siEmail" type="email" autocomplete="username" required></div>
       <div class="field"><label for="siPass">Password</label><input id="siPass" type="password" autocomplete="current-password" minlength="8" required></div>
@@ -413,6 +417,34 @@ function showSignIn(){
       else if(!data.session) msg.textContent = "Account created. Check your email and tap the confirmation link, then come back here and sign in.";
     };
   }
+  el.hidden = false;
+}
+function showSetPassword(cancelable){
+  let el = document.getElementById("setpw");
+  if(!el){
+    el = document.createElement("div"); el.id = "setpw"; el.className = "signin-like";
+    el.innerHTML = `<form class="si-card" autocomplete="on">
+      <img src="icons/icon-180.png" alt="" width="72" height="72" style="border-radius:18px">
+      <h1>Choose a password</h1>
+      <p class="sub" id="pwMsg">You'll use this with your email to sign in on any device.</p>
+      <input type="email" autocomplete="username" hidden value="">
+      <div class="field"><label for="pwNew">New password</label><input id="pwNew" type="password" autocomplete="new-password" minlength="8" required></div>
+      <button class="btn primary" type="submit">Save password</button>
+      <button class="btn" type="button" id="pwCancel">Cancel</button>
+    </form>`;
+    document.body.appendChild(el);
+    el.querySelector("form").addEventListener("submit", async e=>{
+      e.preventDefault(); const msg = el.querySelector("#pwMsg");
+      const pw = el.querySelector("#pwNew").value; if(pw.length < 8){ msg.textContent = "Use at least 8 characters."; return; }
+      msg.textContent = "Saving…";
+      const { error } = await sb.auth.updateUser({ password: pw });
+      if(error){ msg.textContent = error.message; return; }
+      el.hidden = true; history.replaceState(null, "", location.pathname); toast("Password saved");
+    });
+    el.querySelector("#pwCancel").onclick = ()=>{ el.hidden = true; };
+  }
+  el.querySelector('input[type=email]').value = me?.email || "";
+  el.querySelector("#pwCancel").hidden = !cancelable;
   el.hidden = false;
 }
 function hideSignIn(){ const el = document.getElementById("signin"); if(el) el.hidden = true; }
@@ -1124,7 +1156,7 @@ function openSettings(focusImport){
         <label class="btn" for="csvIn">Choose a CSV file</label><input type="file" id="csvIn" accept=".csv,text/csv,.txt" hidden>
         <div id="impOut"></div></div>
       <div class="card stack" style="gap:10px"><h3 style="margin:0">Export</h3><button class="btn" id="stExp">Download my cellar as CSV</button></div>
-      <div class="card stack" style="gap:10px"><h3 style="margin:0">Account</h3><div class="sub">${me ? `Signed in as ${esc(me.email||"")}. Your cellar syncs between your devices.` : "Saving on this phone only."}</div>${me?`<button class="btn" id="stOut">Sign out</button>`:""}</div>
+      <div class="card stack" style="gap:10px"><h3 style="margin:0">Account</h3><div class="sub">${me ? `Signed in as ${esc(me.email||"")}. Your cellar syncs between your devices.` : "Saving on this phone only."}</div>${me?`<div class="btns"><button class="btn" id="stPw">Change password</button><button class="btn" id="stOut">Sign out</button></div>`:""}</div>
     </div>`;
     wireClose(el);
     el.querySelectorAll("[data-rk]").forEach(b=>b.onclick=()=>openRackForm(b.dataset.rk));
@@ -1132,6 +1164,7 @@ function openSettings(focusImport){
     $("#csvIn",el).onchange=e=>{ const f=e.target.files[0]; if(f) f.text().then(txt=>previewImport(txt, $("#impOut",el))); e.target.value=""; };
     $("#stExp",el).onclick=exportCSV;
     $("#stOut",el)?.addEventListener("click", ()=>{ closeSheet(); signOut(); });
+    $("#stPw",el)?.addEventListener("click", ()=>{ closeSheet(); showSetPassword(true); });
     if(focusImport) setTimeout(()=>$("#impCard",el)?.scrollIntoView({block:"center"}),50);
   });
 }
@@ -1236,7 +1269,7 @@ async function exportCSV(){
   const csv = lines.join("\n");
   const file = new File([csv], "kanes-cellar.csv", { type:"text/csv" });
   try{
-    if(navigator.canShare && navigator.canShare({ files:[file] })) { await navigator.share({ files:[file], title:"Kane's Cellar" }); return; }
+    if(navigator.canShare && navigator.canShare({ files:[file] })) { await navigator.share({ files:[file], title:document.title }); return; }
     const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }catch(e){ if(e?.name!=="AbortError") toast("Couldn't export just now. Try again."); }
 }
