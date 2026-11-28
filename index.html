@@ -27,21 +27,21 @@
   --good:#2f7d4f; --bad:#b4483c;
   --font-heading:"Host Grotesk", sans-serif;
   --font-body:"Host Grotesk", sans-serif;
-  --radius:14px; --shadow:0 1px 2px rgba(31,26,28,.06),0 6px 20px rgba(31,26,28,.05);
+  --radius:14px; --shadow:0 0 0 1px var(--line);
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#151314; --surface:#1f1c1e; --surface-2:#2a2629; --line:#3a3539;
   --fg:#efeaec; --muted:#a69ea3; --accent:#b0505c; --accent-fg:#ffffff; --accent-soft:#3a2226;
   --wood:#a97d52; --wood-dark:#6f4d2d; --rack-bg:#1f1c1d;
   --youth:#e0a240; --maturity:#6cbf86; --peak:#5bb3d0; --decline:#e0786b;
-  --good:#6cbf86; --bad:#e0786b; --shadow:0 1px 2px rgba(0,0,0,.3);
+  --good:#6cbf86; --bad:#e0786b; --shadow:0 0 0 1px var(--line);
   color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#151314; --surface:#1f1c1e; --surface-2:#2a2629; --line:#3a3539;
   --fg:#efeaec; --muted:#a69ea3; --accent:#b0505c; --accent-fg:#ffffff; --accent-soft:#3a2226;
   --wood:#a97d52; --wood-dark:#6f4d2d; --rack-bg:#1f1c1d;
   --youth:#e0a240; --maturity:#6cbf86; --peak:#5bb3d0; --decline:#e0786b;
-  --good:#6cbf86; --bad:#e0786b; --shadow:0 1px 2px rgba(0,0,0,.3);
+  --good:#6cbf86; --bad:#e0786b; --shadow:0 0 0 1px var(--line);
   color-scheme:dark}
 @font-face{font-family:"Host Grotesk";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/host-grotesk-latin-400.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:"Host Grotesk";font-style:normal;font-weight:600;font-display:swap;src:url(fonts/host-grotesk-latin-600.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -62,9 +62,9 @@ header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;backgroun
   padding-block:12px 10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 header.top h1{font-family:var(--font-heading);font-size:27px;font-weight:600;margin:0;flex:1;letter-spacing:-0.02em;text-wrap:balance}
 header.top h1 small{display:block;font-family:var(--font-body);font-size:14px;font-weight:400;color:var(--muted);letter-spacing:0}
-.iconbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;flex:none}
-.iconbtn svg{width:20px;height:20px}
-.iconbtn.primary{background:var(--accent);color:var(--accent-fg);border-color:transparent}
+.iconbtn{width:40px;height:40px;border-radius:12px;border:0;background:none;display:grid;place-items:center;flex:none;color:var(--fg)}
+.iconbtn svg{width:24px;height:24px}
+.iconbtn.primary{color:var(--accent)}
 main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 section.view{display:flex;flex-direction:column;gap:18px;padding-block:4px 20px}
 h2{font-family:var(--font-heading);font-size:22px;font-weight:600;margin:0;letter-spacing:-0.02em;line-height:1.2}
@@ -79,8 +79,7 @@ h2{font-family:var(--font-heading);font-size:22px;font-weight:600;margin:0;lette
 .banner{background:var(--accent-soft);border-radius:12px;padding:10px 12px;font-size:13px}
 .banner.warn{background:color-mix(in srgb,var(--youth) 18%,var(--surface))}
 /* Phase pill */
-.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;border:1px solid currentColor;white-space:nowrap;background:var(--surface)}
-.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill{display:inline;font-size:14px;font-weight:600;white-space:nowrap}
 .ph-Youth{color:var(--youth)}.ph-Maturity{color:var(--maturity)}.ph-Peak{color:var(--peak)}.ph-Decline{color:var(--decline)}.ph-none{color:var(--muted)}
 .seg{display:flex;background:var(--surface-2);border-radius:999px;padding:3px}
 .seg button{flex:1;border:0;background:none;border-radius:999px;padding:8px 6px;font-weight:600;font-size:13px;color:var(--muted)}
@@ -482,10 +481,6 @@ function renderHome(t){
   const recent = [...stock].sort((a,b)=>(b.addedAt||0)-(a.addedAt||0)).slice(0,8);
   const unplaced = stock.reduce((n,w)=>n+Math.max(0,(num(w.qty)||0)-(w.slots||[]).length),0);
   el.innerHTML = `${banner}
-  <div class="tiles">
-    <div class="tile"><div class="k">Bottles</div><div class="v">${t.bottles}</div></div>
-    <div class="tile"><div class="k">Cellar value</div><div class="v">${gbp0(t.value)}</div></div>
-  </div>
   ${stock.length===0 ? `<div class="empty"><b style="color:var(--fg)">Your cellar is empty.</b><br>Tap + to add a bottle, or import your list from Settings.<div class="btns" style="margin-top:12px"><button class="btn primary" id="hAdd">Add a bottle</button><button class="btn" id="hImp">Import a CSV</button></div></div>` : ""}
   ${decl.length ? `<div class="row between"><h2>Drink soon</h2><span class="sub">past their peak</span></div><div class="hscroll">${decl.map(hcard).join("")}</div>`:""}
   ${peak.length ? `<div class="row between"><h2>Ready to drink</h2><span class="sub">at their peak</span></div><div class="hscroll">${peak.map(hcard).join("")}</div>`:""}
