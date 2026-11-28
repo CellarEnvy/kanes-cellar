@@ -19,7 +19,10 @@ drop policy if exists "own wines" on public.wines;
 create policy "own wines" on public.wines for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
 drop policy if exists "own racks" on public.racks;
 create policy "own racks" on public.racks for all to authenticated using (owner = auth.uid()) with check (owner = auth.uid());
-alter publication supabase_realtime add table public.wines, public.racks;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and tablename='wines') then alter publication supabase_realtime add table public.wines; end if;
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and tablename='racks') then alter publication supabase_realtime add table public.racks; end if;
+end $$;
 
 insert into storage.buckets (id, name, public) values ('photos', 'photos', true) on conflict (id) do nothing;
 drop policy if exists "own photos read" on storage.objects;
