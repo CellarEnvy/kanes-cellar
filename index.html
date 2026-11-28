@@ -1,0 +1,1251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cellar">
+<meta name="theme-color" content="#f3f4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121614" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<title>Kane's Cellar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: phone-first single column, sticky header, bottom tab bar, bottom sheets for detail and forms. */
+:root{
+  --bg:#f3f4f1; --surface:#ffffff; --surface-2:#e9ece6; --line:#d6dbd2;
+  --fg:#1d2420; --muted:#5f6b63; --accent:#2f5d46; --accent-fg:#ffffff; --accent-soft:#dbe7df;
+  --wood:#b9895a; --wood-dark:#8a6038; --rack-bg:#e4e0d6;
+  --youth:#c9861a; --maturity:#3f8a5a; --peak:#1f6f8b; --decline:#b4483c;
+  --good:#2f7d4f; --bad:#b4483c;
+  --font-display:"Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --font-body:"Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --radius:14px; --shadow:0 1px 2px rgba(20,30,25,.06),0 6px 20px rgba(20,30,25,.06);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121614; --surface:#1b211e; --surface-2:#242b27; --line:#323a35;
+  --fg:#e8ece9; --muted:#9aa69f; --accent:#7fc29c; --accent-fg:#0f1a14; --accent-soft:#22362b;
+  --wood:#a97d52; --wood-dark:#6f4d2d; --rack-bg:#1f1c18;
+  --youth:#e0a240; --maturity:#6cbf86; --peak:#5bb3d0; --decline:#e0786b;
+  --good:#6cbf86; --bad:#e0786b; --shadow:0 1px 2px rgba(0,0,0,.3);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121614; --surface:#1b211e; --surface-2:#242b27; --line:#323a35;
+  --fg:#e8ece9; --muted:#9aa69f; --accent:#7fc29c; --accent-fg:#0f1a14; --accent-soft:#22362b;
+  --wood:#a97d52; --wood-dark:#6f4d2d; --rack-bg:#1f1c18;
+  --youth:#e0a240; --maturity:#6cbf86; --peak:#5bb3d0; --decline:#e0786b;
+  --good:#6cbf86; --bad:#e0786b; --shadow:0 1px 2px rgba(0,0,0,.3);
+  color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+.app{max-width:640px;margin:0 auto;min-height:100%;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);display:flex;align-items:center;gap:10px;
+  padding-block:12px 10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top h1{font-family:var(--font-display);font-size:24px;font-weight:700;margin:0;flex:1;letter-spacing:-.01em;text-wrap:balance}
+header.top h1 small{display:block;font-family:var(--font-body);font-size:12px;font-weight:500;color:var(--muted);letter-spacing:.02em}
+.iconbtn{width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;flex:none}
+.iconbtn svg{width:20px;height:20px}
+.iconbtn.primary{background:var(--accent);color:var(--accent-fg);border-color:transparent}
+main{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+section.view{display:flex;flex-direction:column;gap:18px;padding-block:4px 20px}
+h2{font-family:var(--font-display);font-size:19px;font-weight:700;margin:0;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--surface);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);min-width:0}
+.tile .k{font-size:12px;color:var(--muted);font-weight:500;letter-spacing:.02em}
+.tile .v{font-family:var(--font-display);font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px}
+.tile .v small{font-family:var(--font-body);font-size:13px;color:var(--muted);font-weight:500}
+.banner{background:var(--accent-soft);border-radius:12px;padding:10px 12px;font-size:13px}
+.banner.warn{background:color-mix(in srgb,var(--youth) 18%,var(--surface))}
+/* Phase pill */
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;border:1px solid currentColor;white-space:nowrap;background:var(--surface)}
+.pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.ph-Youth{color:var(--youth)}.ph-Maturity{color:var(--maturity)}.ph-Peak{color:var(--peak)}.ph-Decline{color:var(--decline)}.ph-none{color:var(--muted)}
+.seg{display:flex;background:var(--surface-2);border-radius:999px;padding:3px}
+.seg button{flex:1;border:0;background:none;border-radius:999px;padding:8px 6px;font-weight:600;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:var(--shadow)}
+.cal{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;touch-action:pan-y}
+.ctile{border:0;border-radius:12px;background:var(--surface);box-shadow:var(--shadow);padding:8px 9px;min-height:74px;text-align:left;display:flex;flex-direction:column;gap:3px;color:var(--fg);min-width:0}
+.ctile .y{font-family:var(--font-display);font-weight:700;font-size:16px;line-height:1.1}
+.ctile .y.word{font-size:13px}
+.ctile .n{font-size:11.5px;color:var(--muted)}
+.ctile .dots{display:flex;flex-wrap:wrap;gap:3px;margin-top:auto}
+.ctile .dot{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.ctile.none{background:var(--surface-2);box-shadow:none;color:var(--muted)}
+.ctile.none .y{opacity:.6}
+.ctile.now{background:var(--accent-soft)}
+.ctile[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:-2px}
+.calgroup{display:flex;flex-direction:column;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-size:13px;border:1px solid var(--line);background:var(--surface);white-space:nowrap}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:transparent}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.tagchip{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--surface-2);color:var(--fg)}
+.loc{font-family:var(--font-mono);font-size:12px;background:var(--surface-2);padding:3px 8px;border-radius:6px}
+/* Wine list */
+.list{display:flex;flex-direction:column;gap:8px}
+.wcard{display:flex;gap:12px;align-items:center;background:var(--surface);border:0;border-radius:var(--radius);padding:10px 12px;text-align:left;width:100%;box-shadow:var(--shadow)}
+.wcard .glyph{width:28px;height:56px;flex:none}
+.art{position:relative;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:12px}
+.art::before{content:"";position:absolute;width:86%;aspect-ratio:1;border-radius:50%;bottom:6%;background:var(--disc);opacity:.9}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom;padding:3px 3px 4%;box-sizing:border-box;filter:drop-shadow(0 2px 3px rgba(0,0,0,.18))}
+.art .glyph{position:relative}
+.art.sm{width:46px;height:62px}.art.md{width:64px;height:84px}.art.lg{width:112px;height:150px}
+.photo-btn{position:absolute;right:4px;bottom:4px;width:30px;height:30px;border-radius:50%;border:0;background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center}
+.photo-btn svg{width:16px;height:16px}
+.wcard .body{flex:1;min-width:0}
+.wcard .name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wcard .meta{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wcard .side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+.wcard .vint{font-family:var(--font-display);font-weight:700;font-variant-numeric:tabular-nums}
+.qty{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hscroll{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin-inline:-4px;padding-inline:4px}
+.hcard{flex:0 0 200px;scroll-snap-align:start;background:var(--surface);border-radius:var(--radius);padding:12px;box-shadow:var(--shadow);border:0;text-align:left;display:flex;flex-direction:column;gap:6px}
+.hcard .glyph{width:24px;height:48px}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);padding:18px;color:var(--muted);text-align:center}
+.search{display:flex;gap:8px}
+.search input{flex:1;min-width:0;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 14px}
+select.small{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 8px;font-size:13px}
+/* Cellar */
+.rackbar{display:flex;gap:8px;align-items:center}
+.rackbar .chips{flex:1}
+.stage{background:var(--rack-bg);border-radius:18px;position:relative;overflow:hidden;touch-action:none;user-select:none}
+.stage canvas{display:block;width:100%}
+.stage .hint{position:absolute;left:12px;bottom:10px;font-size:12px;color:var(--muted);pointer-events:none}
+.stage .tools{position:absolute;right:10px;bottom:8px;display:flex;gap:6px}
+.stage .tools button{font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+.legend{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.photo-slot{border:1px dashed var(--line);border-radius:var(--radius);padding:12px 14px;font-size:13px;color:var(--muted);display:flex;gap:10px;align-items:center}
+/* Tab bar */
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--surface);border-top:1px solid var(--line);
+  display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+nav.tabs .inner{display:flex;max-width:640px;width:100%}
+nav.tabs button{flex:1;background:none;border:0;padding:9px 0 10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:500;color:var(--muted)}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button[aria-current="page"]{color:var(--accent)}
+/* Sheets */
+.scrim{position:fixed;inset:0;background:rgba(10,14,12,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:calc(100% - 24px - env(safe-area-inset-top,0px));overflow-y:auto;border-radius:20px 20px 0 0;
+  padding-block:8px calc(24px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.6}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion: reduce){.sheet{animation:none}}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 10px}
+.sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:12px;position:sticky;top:-8px;background:var(--bg);padding-block:6px;z-index:2}
+.sheet-head h2{flex:1;min-width:0}
+.stack{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--surface);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);min-width:0}
+.card h3{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.facts .k{font-size:12px;color:var(--muted)}
+.facts .v{font-weight:600;font-variant-numeric:tabular-nums}
+.hero{display:flex;gap:16px;align-items:center}
+.hero .glyph{width:44px;height:110px;flex:none}
+.hero .t{min-width:0;display:flex;flex-direction:column;gap:4px}
+.hero .prod{color:var(--muted);font-size:14px}
+.hero .nm{font-family:var(--font-display);font-size:23px;font-weight:700;line-height:1.15;text-wrap:balance}
+.btn{height:46px;border-radius:12px;border:1px solid var(--line);background:var(--surface);padding:0 16px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:transparent}
+.btn.danger{color:var(--bad)}
+.btn.sm{height:34px;padding:0 12px;font-size:13px;border-radius:10px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btns .btn{flex:1 1 140px}
+.bar{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.taste{display:grid;grid-template-columns:90px 1fr 20px;gap:8px 10px;align-items:center;font-size:13px}
+.dots{display:flex;gap:4px}.dots i{flex:1;height:8px;border-radius:4px;background:var(--surface-2)}.dots i.on{background:var(--accent)}
+.stars{display:inline-flex;gap:2px}
+.stars button{background:none;border:0;padding:2px;font-size:20px;line-height:1;color:var(--line)}
+.stars button.on{color:var(--youth)}
+/* Forms */
+form .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field.full{grid-column:1/-1}
+.field label{font-size:12px;color:var(--muted);font-weight:500}
+.field input,.field select,.field textarea{height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 10px;width:100%;min-width:0}
+.field textarea{height:auto;min-height:80px;padding:10px}
+.field input[type=range]{padding:0;height:28px;accent-color:var(--accent)}
+.legendnote{font-size:12px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;max-width:calc(100% - 32px)}
+.donut-wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.donut-wrap svg{width:140px;height:140px;flex:none}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:6px 0;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:0}
+.kv span:last-child{font-variant-numeric:tabular-nums;font-weight:600}
+.slotgrid{display:grid;gap:4px}
+.slotgrid button{aspect-ratio:1;border-radius:50%;border:1px solid var(--line);background:var(--surface);font-family:var(--font-mono);font-size:10px;padding:0;color:var(--muted);max-width:100%}
+.slotgrid button.full{border:0;color:transparent}
+.slotgrid button.mine{outline:3px solid var(--accent);outline-offset:1px}
+.curve svg{width:100%;height:auto;display:block}
+.overflow{overflow-x:auto}
+</style>
+<style>
+#signin{position:fixed;inset:0;z-index:100;background:var(--bg);display:grid;place-items:center;padding:24px max(16px,env(safe-area-inset-left,0px))}
+#signin[hidden]{display:none}
+#signin .si-card{width:100%;max-width:360px;display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center}
+#signin .si-card img{align-self:center}
+#signin h1{font-family:var(--font-display);font-size:26px;margin:0}
+#signin .field{text-align:left}
+#signin .field input{height:46px;font-size:16px}
+</style>
+</head>
+<body>
+
+
+<div class="app">
+  <header class="top">
+    <h1 id="title">Kane's Cellar<small id="subtitle">Loading your cellar…</small></h1>
+    <button class="iconbtn" id="btnSettings" aria-label="Racks and settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></button>
+    <button class="iconbtn primary" id="btnAdd" aria-label="Add a bottle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  </header>
+  <main>
+    <section class="view" id="view-home"></section>
+    <section class="view" id="view-wines" hidden></section>
+    <section class="view" id="view-cellar" hidden></section>
+    <section class="view" id="view-calendar" hidden></section>
+    <section class="view" id="view-stats" hidden></section>
+  </main>
+</div>
+<nav class="tabs"><div class="inner">
+  <button data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
+  <button data-tab="wines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 2h4v4c0 1 2 2 2 5v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V11c0-3 2-4 2-5z"/><path d="M8 14h8"/></svg>Wines</button>
+  <button data-tab="cellar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="2"/><circle cx="15.5" cy="8.5" r="2"/><circle cx="8.5" cy="15.5" r="2"/><circle cx="15.5" cy="15.5" r="2"/></svg>Cellar</button>
+  <button data-tab="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
+  <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20V12M12 20V5M19 20v-8"/></svg>Stats</button>
+</div></nav>
+<div id="sheetRoot"></div>
+
+<script>
+"use strict";
+// ---------- helpers ----------
+const $ = (s, el=document) => el.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const YEAR = new Date().getFullYear();
+const num = v => { const n = parseFloat(String(v ?? "").replace(/[^0-9.\-]/g,"")); return isFinite(n) ? n : null; };
+const gbp = v => v == null ? "–" : "£" + Number(v).toLocaleString("en-GB",{minimumFractionDigits:2,maximumFractionDigits:2});
+const gbp0 = v => "£" + Math.round(v||0).toLocaleString("en-GB");
+const uid = p => p + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const TYPES = ["Red","White","Rosé","Sparkling","Orange","Sweet","Fortified"];
+const DISC_COL = {Red:"#9b3343",White:"#c9dfa6",Rosé:"#f3b2a8",Sparkling:"#d3e3a4",Orange:"#e8a05a",Sweet:"#e0be63",Fortified:"#6e2231"};
+const TYPE_COL = {Red:"#7d2233",White:"#e6d78f",Rosé:"#eea69c",Sparkling:"#d8cb7a",Orange:"#df9346",Sweet:"#c79a2c",Fortified:"#4f1620"};
+const CAP_COL  = {Red:"#2a1015",White:"#3e5a3a",Rosé:"#c9c4bb",Sparkling:"#b8902e",Orange:"#6b4a22",Sweet:"#8a6a1c",Fortified:"#1d0b0e"};
+const PHASES = ["Youth","Maturity","Peak","Decline"];
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2600); }
+
+// ---------- aging ----------
+function windowOf(w){
+  const from = num(w.drinkFrom), to = num(w.drinkTo);
+  if(!from || !to || to < from) return null;
+  let pf = num(w.peakFrom), pt = num(w.peakTo);
+  if(!pf) pf = Math.round(from + (to-from)*0.4);
+  if(!pt) pt = Math.max(pf, Math.round(from + (to-from)*0.8));
+  return {from, pf, pt, to};
+}
+function phaseOf(w, year=YEAR){
+  const r = windowOf(w); if(!r) return null;
+  if(year < r.from) return "Youth";
+  if(year < r.pf) return "Maturity";
+  if(year <= r.pt) return "Peak";
+  return "Decline";
+}
+function apogeeText(w){ const r=windowOf(w); if(!r) return "–"; return r.pf===r.pt ? String(r.pf) : r.pf+"–"+r.pt; }
+function suggestWindow(type, vintage){
+  const v = num(vintage) || YEAR;
+  const span = {Red:[2,12],White:[1,6],"Rosé":[0,2],Sparkling:[1,6],Orange:[1,6],Sweet:[3,20],Fortified:[3,25]}[type] || [2,10];
+  return {drinkFrom: v+span[0], drinkTo: v+span[1]};
+}
+function phasePill(w){ const p = phaseOf(w); return p ? `<span class="pill ph-${p}">${p}</span>` : `<span class="pill ph-none">No window</span>`; }
+
+// ---------- bottle glyph ----------
+function glyph(type, cls="glyph"){
+  const body = TYPE_COL[type] || TYPE_COL.Red, cap = CAP_COL[type] || CAP_COL.Red;
+  return `<svg class="${cls}" viewBox="0 0 40 100" aria-hidden="true"><path d="M15 2h10v22c0 6 10 10 10 22v48a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V46c0-12 10-16 10-22z" fill="${body}"/><path d="M15 2h10v14H15z" fill="${cap}"/><rect x="8" y="56" width="24" height="22" rx="2" fill="#fff" opacity=".85"/><path d="M11 30c-2 4-3 8-3 16v40" stroke="#fff" stroke-opacity=".25" stroke-width="2" fill="none"/></svg>`;
+}
+
+const PHOTO_RE = /^[A-Za-z0-9_\-]{1,64}\/[A-Za-z0-9_\-.]{1,120}\.(png|jpe?g|webp)$/;
+function photoUrl(p){ return `${CFG.url}/storage/v1/object/public/photos/${p}`; }
+function art(w, size="sm"){
+  const dc = DISC_COL[w.type]||DISC_COL.Red; const disc = `linear-gradient(160deg, ${shade(dc,.22)}, ${dc})`;
+  if(w.photo && PHOTO_RE.test(w.photo)) return `<span class="art ${size} has-photo" style="--disc:${disc}"><img src="${esc(photoUrl(w.photo))}" alt="" loading="lazy" data-type="${esc(w.type||"Red")}"></span>`;
+  return `<span class="art ${size}" style="--disc:${disc}">${glyph(w.type)}</span>`;
+}
+document.addEventListener("error", e=>{ const im=e.target; if(im.tagName==="IMG" && im.dataset.type && im.parentNode?.classList.contains("art")){ const p=im.parentNode; p.classList.remove("has-photo"); p.innerHTML=glyph(im.dataset.type); } }, true);
+async function uploadPhoto(file, wineId, kind="bottle"){
+  if(!sb || !me) throw {code:"unavailable"};
+  const blob = await shrink(file);
+  const ext = blob.type==="image/png" ? "png" : "jpg";
+  const path = `${me.id}/${wineId}-${kind}-${Date.now()}.${ext}`;
+  const { error } = await sb.storage.from("photos").upload(path, blob, { contentType: blob.type||"image/jpeg", upsert: true });
+  if(error) throw error;
+  return path;
+}
+async function removePhoto(path){ if(sb && path && PHOTO_RE.test(path)){ try{ await sb.storage.from("photos").remove([path]); }catch(e){} } }
+async function setWinePhoto(id, file){
+  toast("Uploading photo…");
+  try{ const pid = await uploadPhoto(file, id); const w = S.wines[id]; const old = w.photo; await save("wines", id, {...w, photo:pid});
+    if(old && old!==pid) removePhoto(old);
+    toast("Photo saved"); }
+  catch(e){ toast(e?.code==="unavailable" ? "Sign in to save photos." : "Couldn't save the photo. Try again."); }
+}
+async function setLabelPhoto(id, file){
+  try{ const pid = await uploadPhoto(file, id, "label"); const w = S.wines[id]; await save("wines", id, {...w, labelPhoto:pid, needsEnrich:true}); }
+  catch(e){ toast("Couldn't save the label photo. Try again."); }
+}
+
+// ---------- store ----------
+// Data lives in Supabase (synced between devices, private to Kane's sign-in); a copy is cached on the phone.
+const CFG = window.CELLAR_CONFIG || {};
+const S = { wines:{}, racks:{}, ready:false, mode:"loading" };
+let sb = null, me = null;
+const LS_KEY = "kanes-cellar-v1";
+function lsLoad(){ try{ const j = JSON.parse(localStorage.getItem(LS_KEY)||"null"); if(j){ S.wines=j.wines||{}; S.racks=j.racks||{}; } }catch(e){} }
+function lsSave(){ try{ localStorage.setItem(LS_KEY, JSON.stringify({wines:S.wines,racks:S.racks})); }catch(e){} }
+function defaultRacks(){
+  return {
+    kitchen:{name:"Kitchen",cols:5,rows:6,depth:1,orientation:"lying",facing:"neck",order:1},
+    office:{name:"Office",cols:4,rows:8,depth:1,orientation:"lying",facing:"neck",order:2}
+  };
+}
+const writing = {};
+async function save(coll, id, data){
+  S[coll][id] = data; lsSave(); render();
+  if(!sb || !me) return;
+  while(writing[coll+id]) { try{ await writing[coll+id]; }catch(e){} }
+  const p = (async()=>{ const { error } = await sb.from(coll).upsert({ owner: me.id, id, data, updated_at: new Date().toISOString() }, { onConflict: "owner,id" }); if(error) throw error; })();
+  writing[coll+id] = p;
+  try{ await p; S.err = null; }catch(e){ toast("Couldn't save: " + (e && e.message || "try again")); }
+  finally{ delete writing[coll+id]; }
+}
+async function removeDoc(coll, id){
+  const old = S[coll][id];
+  delete S[coll][id]; lsSave(); render();
+  if(!sb || !me) return;
+  const { error } = await sb.from(coll).delete().eq("id", id);
+  if(error) toast("Couldn't delete: try again");
+  else if(coll==="wines"){ removePhoto(old?.photo); removePhoto(old?.labelPhoto); }
+}
+async function loadAll(){
+  const [w, r] = await Promise.all([ sb.from("wines").select("id,data"), sb.from("racks").select("id,data") ]);
+  if(w.error || r.error){ S.err = (w.error||r.error).message || "error"; S.ready = true; render(); return; }
+  S.err = null;
+  S.wines = Object.fromEntries(w.data.map(x=>[x.id, x.data]));
+  S.racks = Object.fromEntries(r.data.map(x=>[x.id, x.data]));
+  S.ready = true; lsSave(); render();
+  if(!r.data.length){ for(const [id, rk] of Object.entries(defaultRacks())) await save("racks", id, rk); }
+}
+async function startSession(session){
+  me = session.user; S.mode = "cloud"; hideSignIn();
+  await loadAll();
+  sb.channel("cellar")
+    .on("postgres_changes", { event:"*", schema:"public", table:"wines" }, ev=>applyChange("wines", ev))
+    .on("postgres_changes", { event:"*", schema:"public", table:"racks" }, ev=>applyChange("racks", ev))
+    .subscribe();
+}
+function applyChange(coll, ev){
+  if(ev.eventType==="DELETE"){ const id = ev.old?.id; if(id && S[coll][id]){ delete S[coll][id]; lsSave(); render(); } return; }
+  const row = ev.new; if(!row?.id || writing[coll+row.id]) return;
+  S[coll][row.id] = row.data; lsSave(); render();
+}
+async function initStore(){
+  lsLoad(); // cached copy for the first frame
+  if(Object.keys(S.wines).length) { S.ready = true; render(); }
+  if(!CFG.url || !CFG.anonKey || !window.supabase){
+    S.mode="local"; if(!Object.keys(S.racks).length){ S.racks = defaultRacks(); lsSave(); }
+    S.ready = true; render(); return;
+  }
+  sb = window.supabase.createClient(CFG.url, CFG.anonKey, { auth: { persistSession:true, autoRefreshToken:true, detectSessionInUrl:true } });
+  const { data } = await sb.auth.getSession();
+  if(data.session) await startSession(data.session); else showSignIn();
+  sb.auth.onAuthStateChange((evt, session)=>{ if(evt==="SIGNED_IN" && session && !me) startSession(session); if(evt==="SIGNED_OUT"){ me=null; showSignIn(); } });
+  document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && me) loadAll(); });
+}
+
+// ---------- sign in ----------
+function showSignIn(){
+  let el = document.getElementById("signin");
+  if(!el){
+    el = document.createElement("div"); el.id = "signin";
+    el.innerHTML = `<form class="si-card" autocomplete="on">
+      <img src="icons/icon-180.png" alt="" width="72" height="72" style="border-radius:18px">
+      <h1>Kane's Cellar</h1>
+      <p class="sub" id="siMsg">Sign in to open your cellar.</p>
+      <div class="field"><label for="siEmail">Email</label><input id="siEmail" type="email" autocomplete="username" required></div>
+      <div class="field"><label for="siPass">Password</label><input id="siPass" type="password" autocomplete="current-password" minlength="8" required></div>
+      <button class="btn primary" type="submit" id="siGo">Sign in</button>
+      <button class="btn" type="button" id="siNew">Create my account</button>
+    </form>`;
+    document.body.appendChild(el);
+    const msg = el.querySelector("#siMsg"), email = el.querySelector("#siEmail"), pass = el.querySelector("#siPass");
+    el.querySelector("form").addEventListener("submit", async e=>{
+      e.preventDefault(); msg.textContent = "Signing in…";
+      const { error } = await sb.auth.signInWithPassword({ email: email.value.trim(), password: pass.value });
+      if(error) msg.textContent = /confirm/i.test(error.message) ? "Confirm your email first: tap the link Supabase sent you, then sign in here." : "That email and password didn't match. Try again.";
+    });
+    el.querySelector("#siNew").onclick = async ()=>{
+      if(!email.value || pass.value.length < 8){ msg.textContent = "Enter your email and a password of at least 8 characters, then tap Create my account."; return; }
+      msg.textContent = "Creating your account…";
+      const { data, error } = await sb.auth.signUp({ email: email.value.trim(), password: pass.value });
+      if(error) msg.textContent = error.message;
+      else if(!data.session) msg.textContent = "Account created. Check your email and tap the confirmation link, then come back here and sign in.";
+    };
+  }
+  el.hidden = false;
+}
+function hideSignIn(){ const el = document.getElementById("signin"); if(el) el.hidden = true; }
+async function signOut(){ try{ await sb?.auth.signOut(); }catch(e){} try{ localStorage.removeItem(LS_KEY); }catch(e){} S.wines={}; S.racks={}; me=null; render(); showSignIn(); }
+
+// ---------- derived ----------
+function wineList(){ return Object.entries(S.wines).map(([id,w])=>({id,...w})); }
+function inStock(){ return wineList().filter(w => (num(w.qty)||0) > 0); }
+function rackList(){ return Object.entries(S.racks).map(([id,r])=>({id,...r})).sort((a,b)=>(a.order||0)-(b.order||0)); }
+function slotLabel(r,c){ return (r+1) + (LETTERS[c]||"?"); }
+function occupancy(){ // "rackId/1A" -> wine
+  const m = {};
+  for(const w of wineList()) for(const s of (w.slots||[])) m[s] = w;
+  return m;
+}
+function slotName(s){ const [rid,lab] = s.split("/"); return (S.racks[rid]?.name || rid) + " " + lab; }
+function totals(){
+  let bottles=0, value=0, invested=0, phase={Youth:0,Maturity:0,Peak:0,Decline:0,none:0}, byType={};
+  for(const w of inStock()){
+    const q = num(w.qty)||0; bottles += q;
+    value += q * (num(w.value) ?? num(w.price) ?? 0);
+    invested += q * (num(w.price)||0);
+    phase[phaseOf(w)||"none"] += q;
+    byType[w.type||"Red"] = (byType[w.type||"Red"]||0) + q;
+  }
+  return {bottles,value,invested,phase,byType};
+}
+
+// ---------- navigation ----------
+let tab = "home";
+const UI = { q:"", type:null, phase:null, tag:null, sort:"added", rack:null, highlight:null };
+document.querySelectorAll("nav.tabs button").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
+function go(t){
+  tab = t;
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-current", b.dataset.tab===t ? "page" : "false"));
+  document.querySelectorAll("section.view").forEach(s=>s.hidden = s.id !== "view-"+t);
+  try{ localStorage.setItem("kc-tab", t); }catch(e){}
+  render(); window.scrollTo(0,0);
+}
+$("#btnAdd").addEventListener("click", ()=>openForm());
+$("#btnSettings").addEventListener("click", ()=>openSettings());
+
+function render(){
+  const t = totals();
+  $("#subtitle").textContent = !S.ready ? "Loading your cellar…" : `${t.bottles} bottle${t.bottles===1?"":"s"} · ${gbp0(t.value)}`;
+  if(tab==="home") renderHome(t);
+  if(tab==="wines") renderWines();
+  if(tab==="cellar") renderCellar();
+  if(tab==="calendar") renderCalendar();
+  if(tab==="stats") renderStats(t);
+  if(sheetRender) sheetRender();
+}
+
+// ---------- home ----------
+function hcard(w){
+  return `<button class="hcard" data-open="${esc(w.id)}"><div class="row between">${art(w,"md")}<div style="text-align:right"><div class="vint" style="font-family:var(--font-display);font-weight:700">${esc(w.vintage||"NV")}</div><div class="qty">×${esc(w.qty)}</div></div></div>
+  <div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(w.producer||"")}</div>
+  <div style="font-weight:600;line-height:1.25">${esc(w.name)}</div>${phasePill(w)}</button>`;
+}
+function renderHome(t){
+  const el = $("#view-home");
+  const stock = inStock();
+  const banner = statusBanner();
+  if(!S.ready){ el.innerHTML = `<div class="empty">Opening your cellar…</div>`; return; }
+  const peak = stock.filter(w=>phaseOf(w)==="Peak"), decl = stock.filter(w=>phaseOf(w)==="Decline");
+  const recent = [...stock].sort((a,b)=>(b.addedAt||0)-(a.addedAt||0)).slice(0,8);
+  const unplaced = stock.reduce((n,w)=>n+Math.max(0,(num(w.qty)||0)-(w.slots||[]).length),0);
+  el.innerHTML = `${banner}
+  <div class="tiles">
+    <div class="tile"><div class="k">Bottles</div><div class="v">${t.bottles}</div></div>
+    <div class="tile"><div class="k">Cellar value</div><div class="v">${gbp0(t.value)}</div></div>
+  </div>
+  ${stock.length===0 ? `<div class="empty"><b style="color:var(--fg)">Your cellar is empty.</b><br>Tap + to add a bottle, or import your list from Settings.<div class="btns" style="margin-top:12px"><button class="btn primary" id="hAdd">Add a bottle</button><button class="btn" id="hImp">Import a CSV</button></div></div>` : ""}
+  ${decl.length ? `<div class="row between"><h2>Drink soon</h2><span class="sub">past their peak</span></div><div class="hscroll">${decl.map(hcard).join("")}</div>`:""}
+  ${peak.length ? `<div class="row between"><h2>Ready to drink</h2><span class="sub">at their peak</span></div><div class="hscroll">${peak.map(hcard).join("")}</div>`:""}
+  ${recent.length ? `<div class="row between"><h2>Recently added</h2></div><div class="hscroll">${recent.map(hcard).join("")}</div>`:""}
+  ${unplaced ? `<button class="banner" style="border:0;text-align:left" id="hPlace"><b>${unplaced} bottle${unplaced===1?"":"s"}</b> not yet placed in a rack. Open the cellar to place them.</button>`:""}`;
+  el.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openWine(b.dataset.open));
+  $("#hAdd",el)?.addEventListener("click",()=>openForm());
+  $("#hImp",el)?.addEventListener("click",()=>openSettings(true));
+  $("#hPlace",el)?.addEventListener("click",()=>go("cellar"));
+}
+function statusBanner(){
+  if(S.mode==="local") return `<div class="banner warn">Not connected to your cellar database yet. Changes are saved on this phone only.</div>`;
+  if(S.err) return `<div class="banner warn">Your cellar can't be reached right now. Changes may not save.</div>`;
+  if(S.stale) return `<div class="banner warn">Still connecting. What you see may be out of date.</div>`;
+  return "";
+}
+
+// ---------- wines ----------
+function filtered(){
+  const q = UI.q.trim().toLowerCase();
+  let ws = inStock();
+  if(UI.showAll) ws = wineList();
+  ws = ws.filter(w=>{
+    if(UI.type && w.type!==UI.type) return false;
+    if(UI.phase && (phaseOf(w)||"none")!==UI.phase) return false;
+    if(UI.tag && !(w.tags||[]).includes(UI.tag)) return false;
+    if(UI.rack){ if(UI.rack==="unplaced"){ if((w.slots||[]).length >= (num(w.qty)||0)) return false; } else if(!(w.slots||[]).some(s=>s.startsWith(UI.rack+"/"))) return false; }
+    if(q){ const hay = [w.name,w.producer,w.region,w.country,w.vintage,(w.tags||[]).join(" "),(w.grapes||[]).map(g=>g.name).join(" "),w.location].join(" ").toLowerCase(); if(!hay.includes(q)) return false; }
+    return true;
+  });
+  const pi = w => { const p = phaseOf(w); return p ? PHASES.indexOf(p) : 9; };
+  const s = UI.sort;
+  ws.sort((a,b)=> s==="vintage" ? (num(a.vintage)||0)-(num(b.vintage)||0)
+    : s==="value" ? (num(b.value)||0)-(num(a.value)||0)
+    : s==="price" ? (num(b.price)||0)-(num(a.price)||0)
+    : s==="phase" ? pi(b)-pi(a) || (num(a.vintage)||0)-(num(b.vintage)||0)
+    : s==="name" ? String(a.name).localeCompare(String(b.name))
+    : (b.addedAt||0)-(a.addedAt||0));
+  return ws;
+}
+function wcard(w){
+  const locs = (w.slots||[]).slice(0,2).map(slotName).join(", ") + ((w.slots||[]).length>2?"…":"");
+  return `<button class="wcard" data-open="${esc(w.id)}">${art(w,"sm")}<div class="body"><div class="name">${esc(w.name)}</div><div class="meta">${esc([w.producer,w.region].filter(Boolean).join(" · "))}</div><div class="meta">${locs ? `<span class="loc">${esc(locs)}</span>` : esc(w.location||"")}</div></div>
+  <div class="side"><span class="vint">${esc(w.vintage||"NV")}</span><span class="qty">${(num(w.qty)||0)===0?"Finished":"×"+esc(w.qty)}</span>${phasePill(w)}</div></button>`;
+}
+function renderWines(){
+  const el = $("#view-wines");
+  if(!el.dataset.built){
+    el.dataset.built = "1";
+    el.innerHTML = `<div class="search"><input id="q" type="search" placeholder="Search name, producer, grape, tag" aria-label="Search wines"><select class="small" id="sort" aria-label="Sort"><option value="added">Recently added</option><option value="phase">Drink first</option><option value="vintage">Vintage</option><option value="value">Value</option><option value="price">Price paid</option><option value="name">Name</option></select></div>
+    <div class="chips" id="fType"></div><div class="chips" id="fPhase"></div><div class="chips" id="fTag"></div><div class="chips" id="fRack"></div>
+    <div class="row between"><span class="sub" id="count"></span><label class="sub row" style="gap:6px"><input type="checkbox" id="showAll"> Show finished</label></div>
+    <div class="list" id="wl"></div>`;
+    $("#q",el).addEventListener("input",e=>{UI.q=e.target.value; renderWines();});
+    $("#sort",el).addEventListener("change",e=>{UI.sort=e.target.value; renderWines();});
+    $("#showAll",el).addEventListener("change",e=>{UI.showAll=e.target.checked; renderWines();});
+  }
+  const tags = [...new Set(wineList().flatMap(w=>w.tags||[]))].sort();
+  const chipRow = (id, key, opts) => { $("#"+id,el).innerHTML = opts.map(([v,l])=>`<button class="chip" data-k="${key}" data-v="${esc(v)}" aria-pressed="${UI[key]===v}">${esc(l)}</button>`).join(""); };
+  chipRow("fType","type",TYPES.filter(t=>wineList().some(w=>w.type===t)).map(t=>[t,t]));
+  chipRow("fPhase","phase",[...PHASES.map(p=>[p,p]),["none","No window"]]);
+  chipRow("fTag","tag",tags.map(t=>[t,"#"+t]));
+  chipRow("fRack","rack",[...rackList().map(r=>[r.id,r.name]),["unplaced","Not in a rack"]]);
+  $("#fTag",el).hidden = !tags.length;
+  el.querySelectorAll(".chip[data-k]").forEach(b=>b.onclick=()=>{ const k=b.dataset.k, v=b.dataset.v; UI[k] = UI[k]===v ? null : v; renderWines(); });
+  const ws = filtered();
+  const btl = ws.reduce((n,w)=>n+(num(w.qty)||0),0);
+  $("#count",el).textContent = `${ws.length} wine${ws.length===1?"":"s"} · ${btl} bottle${btl===1?"":"s"}`;
+  $("#wl",el).innerHTML = ws.length ? ws.map(wcard).join("") : `<div class="empty">${wineList().length ? "No wines match these filters." : "No wines yet. Tap + to add your first bottle."}</div>`;
+  $("#wl",el).querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openWine(b.dataset.open));
+}
+
+// ---------- cellar (3D canvas) ----------
+const view3d = { yaw:28, pitch:22, flat:false };
+let cellarRack = null;
+function renderCellar(){
+  const el = $("#view-cellar");
+  const racks = rackList();
+  if(!racks.length){ el.innerHTML = `<div class="empty">No racks yet. Add one in Settings.<div style="margin-top:10px"><button class="btn primary" id="cAddRack">Set up a rack</button></div></div>`; $("#cAddRack").onclick=()=>openSettings(); return; }
+  if(!cellarRack || !S.racks[cellarRack]) cellarRack = racks[0].id;
+  const r = S.racks[cellarRack];
+  const occ = occupancy();
+  const placed = Object.keys(occ).filter(k=>k.startsWith(cellarRack+"/")).length;
+  const hl = UI.highlight && S.wines[UI.highlight];
+  el.innerHTML = `<div class="rackbar"><div class="chips">${racks.map(x=>`<button class="chip" data-rack="${esc(x.id)}" aria-pressed="${x.id===cellarRack}">${esc(x.name)}</button>`).join("")}</div></div>
+  <div class="row between"><div><h2>${esc(r.name)}</h2><div class="sub">${placed} of ${r.cols*r.rows} spaces filled · ${r.cols} across × ${r.rows} high${r.orientation==="upright"?" · upright":""}</div></div><button class="btn sm" id="cEdit">Edit rack</button></div>
+  ${unplacedList().length && placed < r.cols*r.rows ? `<div class="banner row between" style="gap:10px"><span>${unplacedList().reduce((n,x)=>n+x.free,0)} bottles aren't in a rack yet.</span><button class="btn sm" id="cAuto">Fill ${esc(r.name)}</button></div>`:""}
+  ${hl ? `<div class="banner row between"><span>Showing <b>${esc(hl.name)}</b></span><button class="btn sm" id="cClear">Clear</button></div>`:""}
+  <div class="stage" id="stage"><canvas id="cv" aria-label="${esc(r.name)} rack. Tap a bottle to open it, or an empty space to place a bottle."></canvas>
+    <div class="tools"><button id="cFlat">${view3d.flat?"3D view":"Flat view"}</button></div>
+    <div class="hint">${view3d.flat?"Tap a space":"Drag to turn · tap a bottle"}</div></div>
+  <div class="legend">${TYPES.filter(t=>wineList().some(w=>w.type===t)).map(t=>`<span><i style="background:${TYPE_COL[t]}"></i>${t}</span>`).join("")}</div>
+  <div class="photo-slot"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg><span>Photo overlay is coming next. Once you've moved, add a photo of this rack and the bottles will sit on top of it.</span></div>`;
+  el.querySelectorAll("[data-rack]").forEach(b=>b.onclick=()=>{ cellarRack=b.dataset.rack; renderCellar(); });
+  $("#cEdit").onclick=()=>openRackForm(cellarRack);
+  $("#cAuto")?.addEventListener("click",()=>autoPlace(cellarRack));
+  $("#cFlat").onclick=()=>{ view3d.flat=!view3d.flat; renderCellar(); };
+  $("#cClear")?.addEventListener("click",()=>{ UI.highlight=null; renderCellar(); });
+  drawRack();
+  bindStage();
+}
+function unplacedList(){ return inStock().map(w=>({w, free:(num(w.qty)||0)-(w.slots||[]).length})).filter(x=>x.free>0); }
+async function autoPlace(rid){
+  // Fill empty spaces top-left first, drink-first wines at the front rows, grouped by type.
+  const r = S.racks[rid]; const occ = occupancy(); const empty=[];
+  for(let rr=0; rr<r.rows; rr++) for(let c=0;c<r.cols;c++){ const k=rid+"/"+slotLabel(rr,c); if(!occ[k]) empty.push(k); }
+  const ti = t => TYPES.indexOf(t||"Red"), pi = w => { const p=phaseOf(w); return p? 3-PHASES.indexOf(p) : 4; };
+  const list = unplacedList().sort((a,b)=> ti(a.w.type)-ti(b.w.type) || pi(a.w)-pi(b.w));
+  let n=0; const updates={};
+  for(const {w,free} of list){ for(let i=0;i<free && empty.length;i++){ (updates[w.id] ||= [...(w.slots||[])]).push(empty.shift()); n++; } }
+  for(const [id,slots] of Object.entries(updates)){ const {id:_, ...rest} = {...S.wines[id]}; await save("wines", id, {...rest, slots}); }
+  toast(`Placed ${n} bottle${n===1?"":"s"} in ${r.name}. Tap any bottle to move it.`);
+}
+let geo = null;
+function drawRack(){
+  const cv = $("#cv"); if(!cv) return;
+  const r = S.racks[cellarRack]; const occ = occupancy();
+  const W = cv.parentElement.clientWidth; if(W < 120) return; const dpr = Math.min(3, window.devicePixelRatio||1);
+  const cols=r.cols, rows=r.rows, upright = r.orientation==="upright";
+  const yaw = view3d.flat?0:view3d.yaw*Math.PI/180, pitch = view3d.flat?0:view3d.pitch*Math.PI/180;
+  const padL=34, padT=30, padR=16, padB=34;
+  // depth offset per unit cell size
+  const kx = Math.sin(yaw)*0.85, ky = -Math.sin(pitch)*0.85;
+  let cell = (W - padL - padR) / (cols + Math.abs(kx));
+  cell = Math.min(cell, 78);
+  const H = Math.round(padT + padB + cell*(rows + Math.abs(ky)));
+  cv.width = W*dpr; cv.height = H*dpr; cv.style.height = H+"px";
+  const ctx = cv.getContext("2d"); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  const dx = kx*cell, dy = ky*cell;
+  const gridW = cols*cell, gridH = rows*cell;
+  const ox = padL + (kx<0 ? -dx : 0) + Math.max(0,(W-padL-padR-gridW-Math.abs(dx))/2);
+  const oy = padT + (ky<0 ? -dy : 0);
+  geo = {ox,oy,cell,cols,rows};
+  const css = getComputedStyle(document.documentElement);
+  const wood = css.getPropertyValue("--wood").trim(), woodD = css.getPropertyValue("--wood-dark").trim(), muted = css.getPropertyValue("--muted").trim(), line = css.getPropertyValue("--line").trim();
+  // back panel + sides (depth)
+  ctx.fillStyle = woodD; ctx.globalAlpha=.35;
+  ctx.fillRect(ox+dx, oy+dy, gridW, gridH); ctx.globalAlpha=1;
+  ctx.fillStyle = woodD;
+  const side = (x1,y1,x2,y2)=>{ ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.lineTo(x2+dx,y2+dy); ctx.lineTo(x1+dx,y1+dy); ctx.closePath(); ctx.fill(); };
+  ctx.globalAlpha=.55;
+  if(dx>0) side(ox+gridW,oy,ox+gridW,oy+gridH); else if(dx<0) side(ox,oy,ox,oy+gridH);
+  if(dy<0) side(ox,oy,ox+gridW,oy); else if(dy>0) side(ox,oy+gridH,ox+gridW,oy+gridH);
+  ctx.globalAlpha=1;
+  // order: draw cells whose bodies recede away first
+  const order = [];
+  for(let rr=0; rr<rows; rr++) for(let c=0;c<cols;c++) order.push([rr,c]);
+  const sx = Math.sign(dx)||1, sy = Math.sign(dy)||-1;
+  // Bottles recede toward (dx,dy); draw the ones whose bodies pass behind neighbours first.
+  order.sort((a,b)=> (a[1]*sx + a[0]*sy) - (b[1]*sx + b[0]*sy));
+  const hl = UI.highlight;
+  for(const [rr,c] of order){
+    const cx = ox + c*cell + cell/2, cy = oy + rr*cell + cell/2;
+    const key = cellarRack+"/"+slotLabel(rr,c);
+    const w = occ[key];
+    if(!w){
+      ctx.strokeStyle = line; ctx.lineWidth=1.2; ctx.setLineDash([3,3]);
+      ctx.beginPath(); ctx.arc(cx,cy,cell*0.36,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = muted; ctx.font = `500 ${Math.max(9,cell*0.17)}px ${css.getPropertyValue("--font-mono")}`; ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText(slotLabel(rr,c), cx, cy);
+      continue;
+    }
+    const dim = hl && w.id!==hl;
+    ctx.globalAlpha = dim ? .25 : 1;
+    if(upright) drawUpright(ctx, cx, cy, cell, w);
+    else drawLying(ctx, cx, cy, cell, dx*0.9, dy*0.9, w, r.facing);
+    ctx.globalAlpha = 1;
+    if(hl && w.id===hl){ ctx.strokeStyle = css.getPropertyValue("--accent").trim(); ctx.lineWidth=3; ctx.beginPath(); ctx.arc(cx,cy,cell*0.46,0,Math.PI*2); ctx.stroke(); }
+  }
+  // front lattice
+  ctx.strokeStyle = wood; ctx.lineWidth = Math.max(2, cell*0.06); ctx.lineCap="round";
+  for(let rr=0; rr<=rows; rr++){ ctx.beginPath(); ctx.moveTo(ox, oy+rr*cell); ctx.lineTo(ox+gridW, oy+rr*cell); ctx.stroke(); }
+  for(let c=0;c<=cols;c++){ ctx.globalAlpha = (c===0||c===cols)?1:.35; ctx.beginPath(); ctx.moveTo(ox+c*cell, oy); ctx.lineTo(ox+c*cell, oy+gridH); ctx.stroke(); }
+  ctx.globalAlpha=1;
+  // labels
+  ctx.fillStyle = muted; ctx.font = `500 11px ${css.getPropertyValue("--font-mono")}`; ctx.textAlign="center"; ctx.textBaseline="middle";
+  for(let c=0;c<cols;c++) ctx.fillText(LETTERS[c], ox+c*cell+cell/2, (dy<0? oy+dy : oy) - 12);
+  for(let rr=0; rr<rows; rr++) ctx.fillText(String(rr+1), (dx<0? ox+dx : ox) - 16, oy+rr*cell+cell/2);
+}
+function shade(hex, amt){ // amt -1..1
+  let c = hex.replace("#",""); if(c.length===3) c=c.split("").map(x=>x+x).join("");
+  const n = parseInt(c,16); let r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+  const t = amt<0?0:255, p=Math.abs(amt);
+  r=Math.round((t-r)*p+r); g=Math.round((t-g)*p+g); b=Math.round((t-b)*p+b);
+  return `rgb(${r},${g},${b})`;
+}
+function cylinder(ctx, x, y, rad, ddx, ddy, z0, z1, col){
+  // cylinder along depth from z0 to z1 (fractions), oblique projection: offset (ddx,ddy)*z
+  const ax = x+ddx*z0, ay = y+ddy*z0, bx = x+ddx*z1, by = y+ddy*z1;
+  const len = Math.hypot(bx-ax, by-ay) || 1; const nx = -(by-ay)/len*rad, ny = (bx-ax)/len*rad;
+  const g = ctx.createLinearGradient(ax+nx, ay+ny, ax-nx, ay-ny);
+  g.addColorStop(0, shade(col,-.35)); g.addColorStop(.45, shade(col,.18)); g.addColorStop(.6, shade(col,.05)); g.addColorStop(1, shade(col,-.45));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(bx,by,rad,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(ax+nx,ay+ny); ctx.lineTo(bx+nx,by+ny); ctx.lineTo(bx-nx,by-ny); ctx.lineTo(ax-nx,ay-ny); ctx.closePath(); ctx.fill();
+  return [ax,ay];
+}
+function drawLying(ctx, cx, cy, cell, ddx, ddy, w, facing){
+  const col = TYPE_COL[w.type]||TYPE_COL.Red, cap = CAP_COL[w.type]||CAP_COL.Red;
+  const R = cell*0.42;
+  if(facing==="base"){
+    cylinder(ctx, cx, cy, R, ddx, ddy, 0, 1, col);
+    const g = ctx.createRadialGradient(cx-R*.3,cy-R*.3,R*.1,cx,cy,R);
+    g.addColorStop(0, shade(col,.25)); g.addColorStop(1, shade(col,-.4));
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,R,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = shade(col,-.55); ctx.beginPath(); ctx.arc(cx,cy,R*.45,0,Math.PI*2); ctx.fill();
+    return;
+  }
+  const [fx,fy] = cylinder(ctx, cx, cy, R, ddx, ddy, .3, 1.1, col);   // body
+  const gs = ctx.createRadialGradient(fx-R*.35,fy-R*.35,R*.1,fx,fy,R);       // shoulder dome
+  gs.addColorStop(0, shade(col,.3)); gs.addColorStop(.7, shade(col,-.05)); gs.addColorStop(1, shade(col,-.45));
+  ctx.fillStyle=gs; ctx.beginPath(); ctx.arc(fx,fy,R,0,Math.PI*2); ctx.fill();
+  cylinder(ctx, cx, cy, R*.3, ddx, ddy, 0, .3, cap);                          // neck + capsule
+  const g = ctx.createRadialGradient(cx-R*.1,cy-R*.1,1,cx,cy,R*.32);
+  g.addColorStop(0, shade(cap,.35)); g.addColorStop(1, shade(cap,-.3));
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,R*.3,0,Math.PI*2); ctx.fill();
+}
+function drawUpright(ctx, cx, cy, cell, w){
+  const col = TYPE_COL[w.type]||TYPE_COL.Red, cap = CAP_COL[w.type]||CAP_COL.Red;
+  const h = cell*0.9, bw = cell*0.36, top = cy-h/2;
+  const g = ctx.createLinearGradient(cx-bw/2,0,cx+bw/2,0);
+  g.addColorStop(0,shade(col,-.35)); g.addColorStop(.4,shade(col,.2)); g.addColorStop(1,shade(col,-.45));
+  ctx.fillStyle=g;
+  ctx.beginPath(); ctx.moveTo(cx-bw*.18, top); ctx.lineTo(cx+bw*.18, top); ctx.lineTo(cx+bw*.18, top+h*.28);
+  ctx.quadraticCurveTo(cx+bw/2, top+h*.36, cx+bw/2, top+h*.48); ctx.lineTo(cx+bw/2, top+h); ctx.lineTo(cx-bw/2, top+h); ctx.lineTo(cx-bw/2, top+h*.48);
+  ctx.quadraticCurveTo(cx-bw/2, top+h*.36, cx-bw*.18, top+h*.28); ctx.closePath(); ctx.fill();
+  ctx.fillStyle=cap; ctx.fillRect(cx-bw*.18, top, bw*.36, h*.18);
+  ctx.fillStyle="rgba(255,255,255,.85)"; ctx.fillRect(cx-bw*.42, top+h*.6, bw*.84, h*.22);
+}
+function bindStage(){
+  const st = $("#stage"); if(!st) return;
+  let start=null, moved=false, base=null;
+  st.onpointerdown = e=>{ start=[e.clientX,e.clientY]; base=[view3d.yaw,view3d.pitch]; moved=false; st.setPointerCapture(e.pointerId); };
+  st.onpointermove = e=>{ if(!start) return; const ddx=e.clientX-start[0], ddy=e.clientY-start[1];
+    if(Math.hypot(ddx,ddy)>8) moved=true;
+    if(moved && !view3d.flat){ view3d.yaw = Math.max(-55,Math.min(55, base[0]+ddx*0.35)); view3d.pitch = Math.max(-45,Math.min(45, base[1]-ddy*0.3)); drawRack(); } };
+  st.onpointerup = e=>{ if(!start) return; const was=moved; start=null; if(was) return;
+    if(e.target.closest(".tools")) return;
+    const cv=$("#cv"); const rect=cv.getBoundingClientRect(); const x=e.clientX-rect.left, y=e.clientY-rect.top;
+    const c = Math.floor((x-geo.ox)/geo.cell), rr = Math.floor((y-geo.oy)/geo.cell);
+    if(c<0||rr<0||c>=geo.cols||rr>=geo.rows) return;
+    openSlot(cellarRack+"/"+slotLabel(rr,c));
+  };
+  st.onpointercancel = ()=>{ start=null; };
+}
+window.addEventListener("resize", ()=>{ if(tab==="cellar") drawRack(); });
+
+// ---------- sheets ----------
+let sheetRender = null;
+function openSheet(build){
+  const root = $("#sheetRoot");
+  root.innerHTML = `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><div id="sheetBody"></div></div></div>`;
+  const scrim = $(".scrim",root);
+  scrim.addEventListener("click", e=>{ if(e.target===scrim) closeSheet(); });
+  document.body.style.overflow="hidden";
+  sheetRender = ()=>build($("#sheetBody"));
+  sheetRender();
+}
+function closeSheet(){ $("#sheetRoot").innerHTML=""; sheetRender=null; document.body.style.overflow=""; }
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && sheetRender) closeSheet(); });
+const closeBtn = `<button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+function wireClose(el){ el.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeSheet); }
+
+// ---------- aging curve ----------
+function curveSVG(w){
+  const r = windowOf(w); if(!r) return `<div class="sub">Add a drinking window (drink from and until) to see the aging curve.</div>`;
+  const v = num(w.vintage) || r.from-2;
+  const x0 = Math.min(v, YEAR), x1 = Math.max(r.to+2, YEAR+1);
+  const W=320,H=130,pl=8,pr=8,pt=14,pb=26;
+  const X = y => pl + (y-x0)/(x1-x0)*(W-pl-pr);
+  const qual = y => { // 0..1 quality
+    if(y<=v) return .08;
+    if(y<r.pf){ const t=(y-v)/(r.pf-v); return .08+.92*(t*t*(3-2*t)); }
+    if(y<=r.pt+1) return 1;
+    const t=Math.min(1,(y-r.pt-1)/Math.max(1,(x1-r.pt-1))); return 1-.75*(t*t*(3-2*t));
+  };
+  const Y = q => pt + (1-q)*(H-pt-pb);
+  let d=""; for(let i=0;i<=80;i++){ const y = x0 + (x1-x0)*i/80; d += (i?"L":"M")+X(y).toFixed(1)+","+Y(qual(y)).toFixed(1); }
+  const bands = [["Youth",x0,r.from],["Maturity",r.from,r.pf],["Peak",r.pf,r.pt+1],["Decline",r.pt+1,x1]].filter(b=>b[2]>b[1]);
+  const cur = Math.min(x1, Math.max(x0, YEAR+0.5));
+  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Aging curve: ${phaseOf(w)} now, peak ${apogeeText(w)}">
+  ${bands.map(([p,a,b])=>`<rect x="${X(a)}" y="${pt}" width="${Math.max(0,X(b)-X(a))}" height="${H-pt-pb}" fill="var(--c-${p})" opacity=".12" style="--c-${p}:var(--${p.toLowerCase()})"/>`).join("")}
+  <path d="${d} L${X(x1)},${H-pb} L${X(x0)},${H-pb}Z" fill="var(--accent)" opacity=".10"/>
+  <path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2.2"/>
+  <line x1="${X(cur)}" x2="${X(cur)}" y1="${pt-6}" y2="${H-pb}" stroke="var(--fg)" stroke-dasharray="3 3" stroke-width="1"/>
+  <circle cx="${X(cur)}" cy="${Y(qual(cur))}" r="5" fill="var(--fg)" stroke="var(--surface)" stroke-width="2"/>
+  <text x="${Math.min(W-30,Math.max(30,X(cur)))}" y="${pt-4}" font-size="10" text-anchor="middle" fill="var(--fg)" font-family="var(--font-body)">Now</text>
+  ${[...new Set([v, r.from, r.pf, r.pt, r.to].filter(y=>y>=x0&&y<=x1))].map(y=>`<text x="${X(y+ (y===v?0:0))}" y="${H-8}" font-size="10" text-anchor="middle" fill="var(--muted)" font-family="var(--font-body)">${y}</text>`).join("")}
+  </svg>
+  <div class="legend" style="margin-top:6px">${bands.map(([p,a,b])=>`<span><i style="background:var(--${p.toLowerCase()})"></i>${p} ${Math.ceil(a)}${b-1>a?"–"+(Math.ceil(b)-1):""}</span>`).join("")}</div>`;
+}
+
+// ---------- wine detail ----------
+function openWine(id){
+  closeSheet();
+  openSheet(el=>{
+    const w0 = S.wines[id]; if(!w0){ closeSheet(); return; }
+    const w = {id, ...w0};
+    const q = num(w.qty)||0, price = num(w.price), value = num(w.value);
+    const gain = price && value ? Math.round((value-price)/price*100) : null;
+    const others = wineList().filter(o=>o.id!==id && o.name===w.name && (o.producer||"")===(w.producer||""));
+    const grapes = w.grapes||[];
+    const t = w.taste||{};
+    el.innerHTML = `<div class="sheet-head"><h2 class="sub" style="font-family:var(--font-body);font-size:13px;font-weight:500">${esc(w.type||"Wine")} · ${esc(w.size||"75cl")}</h2><button class="btn sm" id="dEdit">Edit</button>${closeBtn}</div>
+    <div class="stack">
+      <div class="hero"><div style="position:relative;flex:none">${art(w,"lg")}<label class="photo-btn" for="dPhoto" aria-label="${w.photo?"Change photo":"Add a photo"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></label><input type="file" id="dPhoto" accept="image/*" capture="environment" hidden></div><div class="t"><div class="prod">${esc(w.producer||"")}</div><div class="nm">${esc(w.name)}</div><div class="sub">${esc([w.region,w.country].filter(Boolean).join(", "))}</div><div class="row" style="gap:8px;flex-wrap:wrap"><span style="font-family:var(--font-display);font-weight:700;font-size:20px">${esc(w.vintage||"NV")}</span>${phasePill(w)}<span class="qty">${q} bottle${q===1?"":"s"}</span></div></div></div>
+      <div class="btns"><button class="btn primary" id="dDrink" ${q?"":"disabled"}>Drink one</button><button class="btn" id="dPlus">Add a bottle</button></div>
+      <div class="card"><h3>Aging</h3><div class="facts" style="margin-bottom:10px"><div><div class="k">Drink</div><div class="v">${w.drinkFrom&&w.drinkTo?esc(w.drinkFrom)+"–"+esc(w.drinkTo):"–"}</div></div><div><div class="k">Apogee</div><div class="v">${apogeeText(w)}</div></div></div><div class="curve">${curveSVG(w)}</div>${w.windowSource?`<div class="legendnote" style="margin-top:8px">Window source: ${esc(w.windowSource)}${w.windowSourceUrl&&/^https:\/\//.test(w.windowSourceUrl)?` · <a href="${esc(w.windowSourceUrl)}" target="_blank" rel="noopener" style="color:var(--accent)">view</a>`:""}</div>`:w.estimated?`<div class="legendnote" style="margin-top:8px">Drinking window is an estimate. Tap Edit to set your own.</div>`:""}</div>
+      <div class="card"><h3>Where it's stored</h3>
+        <div class="row" style="flex-wrap:wrap;gap:6px">${(w.slots||[]).map(s=>`<span class="loc">${esc(slotName(s))}</span>`).join("") || `<span class="sub">Not placed in a rack yet.</span>`}</div>
+        ${w.location?`<div class="sub" style="margin-top:8px">${esc(w.location)}</div>`:""}
+        ${q > (w.slots||[]).length ? `<div class="sub" style="margin-top:8px">${q-(w.slots||[]).length} bottle${q-(w.slots||[]).length===1?"":"s"} not placed.</div>`:""}
+        <div class="btns" style="margin-top:10px">${q > (w.slots||[]).length ? `<button class="btn sm" id="dPlace">Place in a rack</button>`:""}${(w.slots||[]).length?`<button class="btn sm" id="dShow">Show in cellar</button>`:""}</div>
+      </div>
+      <div class="card"><h3>Value</h3><div class="facts">
+        <div><div class="k">Price paid</div><div class="v">${gbp(price)}</div></div>
+        <div><div class="k">Current value</div><div class="v">${gbp(value)} ${gain!=null?`<span style="color:var(${gain>=0?"--good":"--bad"});font-size:13px">${gain>=0?"+":""}${gain}%</span>`:""}</div></div>
+        <div><div class="k">My rating</div><div class="stars" id="dStars">${[1,2,3,4,5].map(n=>`<button data-n="${n}" class="${(num(w.rating)||0)>=n?"on":""}" aria-label="${n} star${n>1?"s":""}">★</button>`).join("")}</div></div>
+        <div><div class="k">Bottles left</div><div class="v">${q}${w.consumed?` <span class="sub">(${w.consumed} drunk)</span>`:""}</div></div>
+      </div></div>
+      <div class="card"><h3>Serving</h3><div class="facts">
+        <div><div class="k">Temperature</div><div class="v">${w.serveTemp?esc(w.serveTemp)+"°C":"–"}</div></div>
+        <div><div class="k">Decanting</div><div class="v">${w.decant?esc(w.decant)+" min":"–"}</div></div>
+      </div></div>
+      ${(w.tags||[]).length?`<div class="card"><h3>Tags</h3><div class="row" style="flex-wrap:wrap;gap:6px">${w.tags.map(t=>`<span class="tagchip">#${esc(t)}</span>`).join("")}</div></div>`:""}
+      ${grapes.length?`<div class="card"><h3>Grapes</h3><div class="stack" style="gap:8px">${grapes.map(g=>`<div><div class="row between" style="font-size:14px"><span>${esc(g.name)}</span><span class="sub">${g.pct?esc(g.pct)+"%":""}</span></div>${g.pct?`<div class="bar"><i style="width:${Math.min(100,num(g.pct)||0)}%"></i></div>`:""}</div>`).join("")}</div></div>`:""}
+      ${Object.values(t).some(Boolean)?`<div class="card"><h3>Taste</h3><div class="taste">${["intensity","tannin","sweetness","acidity"].map(k=>`<span>${k[0].toUpperCase()+k.slice(1)}</span><div class="dots">${[1,2,3,4,5].map(n=>`<i class="${(t[k]||0)>=n?"on":""}"></i>`).join("")}</div><span class="sub">${t[k]||"–"}</span>`).join("")}</div></div>`:""}
+      ${w.notes?`<div class="card"><h3>Notes</h3><div style="white-space:pre-wrap">${esc(w.notes)}</div></div>`:""}
+      ${others.length?`<div class="card"><h3>Other vintages</h3><div class="list">${others.map(o=>`<button class="kv" style="background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left" data-open="${esc(o.id)}"><span>${esc(o.vintage||"NV")} ${phasePill(o)}</span><span>×${esc(o.qty)}</span></button>`).join("")}</div></div>`:""}
+    </div>`;
+    wireClose(el);
+    $("#dEdit",el).onclick=()=>openForm(id);
+    $("#dPhoto",el).onchange=e=>{ const f=e.target.files[0]; if(f) setWinePhoto(id,f); e.target.value=""; };
+    $("#dDrink",el).onclick=()=>drinkOne(id);
+    $("#dPlus",el).onclick=()=>save("wines",id,{...w0, qty:q+1});
+    $("#dPlace",el)?.addEventListener("click",()=>openPlace(id));
+    $("#dShow",el)?.addEventListener("click",()=>{ UI.highlight=id; const s=(w.slots||[])[0]; if(s) cellarRack=s.split("/")[0]; closeSheet(); go("cellar"); });
+    el.querySelectorAll("#dStars button").forEach(b=>b.onclick=()=>{ const n=+b.dataset.n; save("wines",id,{...w0, rating: (num(w0.rating)===n? n-1 : n)}); });
+    el.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openWine(b.dataset.open));
+  });
+}
+function drinkOne(id, slot){
+  const w = S.wines[id]; if(!w) return;
+  const q = Math.max(0,(num(w.qty)||0)-1);
+  let slots = [...(w.slots||[])];
+  if(slot) slots = slots.filter(s=>s!==slot);
+  else if(slots.length > q) slots = slots.slice(0, q);
+  save("wines", id, {...w, qty:q, slots, consumed:(w.consumed||0)+1, lastDrunk: new Date().toISOString().slice(0,10)});
+  toast(`Enjoy the ${w.name}. ${q} left.`);
+}
+
+// ---------- slot tap ----------
+function openSlot(key){
+  const w = occupancy()[key];
+  const [rid, lab] = key.split("/");
+  openSheet(el=>{
+    const w2 = occupancy()[key];
+    if(w2){
+      el.innerHTML = `<div class="sheet-head"><h2>${esc(S.racks[rid]?.name)} <span class="loc">${esc(lab)}</span></h2>${closeBtn}</div>
+      <div class="stack">${wcard({...w2})}
+      <div class="btns"><button class="btn primary" id="sDrink">Drink this bottle</button><button class="btn" id="sMove">Move</button></div>
+      <button class="btn" id="sOut">Take out of rack (keep in stock)</button></div>`;
+      wireClose(el);
+      $("[data-open]",el).onclick=()=>openWine(w2.id);
+      $("#sDrink",el).onclick=()=>{ drinkOne(w2.id, key); closeSheet(); };
+      $("#sOut",el).onclick=()=>{ const ww=S.wines[w2.id]; save("wines",w2.id,{...ww, slots:(ww.slots||[]).filter(s=>s!==key)}); closeSheet(); };
+      $("#sMove",el).onclick=()=>openPlace(w2.id, key);
+    } else {
+      const cands = inStock().filter(x=>(num(x.qty)||0) > (x.slots||[]).length);
+      el.innerHTML = `<div class="sheet-head"><h2>Empty space <span class="loc">${esc(lab)}</span></h2>${closeBtn}</div>
+      <div class="stack"><div class="sub">Choose a bottle to put in ${esc(S.racks[rid]?.name)} ${esc(lab)}.</div>
+      <input class="field" id="sq" type="search" placeholder="Search unplaced bottles" style="height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 12px">
+      <div class="list" id="sl"></div>
+      <button class="btn" id="sNew">Add a new bottle here</button></div>`;
+      wireClose(el);
+      const draw = ()=>{ const qq=$("#sq",el).value.toLowerCase(); const list=cands.filter(x=>!qq||(x.name+" "+(x.producer||"")).toLowerCase().includes(qq));
+        $("#sl",el).innerHTML = list.length ? list.map(wcard).join("") : `<div class="empty">${cands.length?"No matches.":"Every bottle already has a place. Add a new one instead."}</div>`;
+        $("#sl",el).querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{ const ww=S.wines[b.dataset.open]; save("wines",b.dataset.open,{...ww, slots:[...(ww.slots||[]), key]}); closeSheet(); toast(`Placed in ${slotName(key)}`); }); };
+      $("#sq",el).oninput=draw; draw();
+      $("#sNew",el).onclick=()=>openForm(null,{slot:key});
+    }
+  });
+}
+// pick a slot for a wine (place or move)
+function openPlace(id, fromSlot){
+  let rid = fromSlot ? fromSlot.split("/")[0] : (cellarRack || rackList()[0]?.id);
+  openSheet(el=>{
+    const w = S.wines[id]; if(!w){ closeSheet(); return; }
+    const racks = rackList(); if(!racks.length){ el.innerHTML=`<div class="empty">Add a rack in Settings first.</div>`; return; }
+    if(!S.racks[rid]) rid = racks[0].id;
+    const r = S.racks[rid]; const occ = occupancy();
+    el.innerHTML = `<div class="sheet-head"><h2>${fromSlot?"Move to…":"Place "+esc(w.name)}</h2>${closeBtn}</div>
+    <div class="stack"><div class="chips">${racks.map(x=>`<button class="chip" data-r="${esc(x.id)}" aria-pressed="${x.id===rid}">${esc(x.name)}</button>`).join("")}</div>
+    <div class="sub">Tap an empty space.</div>
+    <div class="overflow"><div class="slotgrid" style="grid-template-columns:repeat(${r.cols},minmax(28px,52px))">${Array.from({length:r.rows*r.cols},(_,i)=>{ const rr=Math.floor(i/r.cols), c=i%r.cols, k=rid+"/"+slotLabel(rr,c), o=occ[k];
+      return o ? `<button class="full ${o.id===id?"mine":""}" disabled style="background:${TYPE_COL[o.type]||TYPE_COL.Red}" aria-label="${esc(slotLabel(rr,c))} taken">${esc(slotLabel(rr,c))}</button>` : `<button data-k="${esc(k)}">${esc(slotLabel(rr,c))}</button>`; }).join("")}</div></div></div>`;
+    wireClose(el);
+    el.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{ rid=b.dataset.r; sheetRender(); });
+    el.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{ const ww=S.wines[id]; let slots=[...(ww.slots||[])]; if(fromSlot) slots=slots.filter(s=>s!==fromSlot); slots.push(b.dataset.k);
+      save("wines",id,{...ww, slots}); toast(`Placed in ${slotName(b.dataset.k)}`);
+      if(!fromSlot && (num(ww.qty)||0) > slots.length) sheetRender(); else closeSheet(); });
+  });
+}
+
+// ---------- add / edit form ----------
+let claudeCaps = null;
+function grapesToText(g){ return (g||[]).map(x=>x.name+(x.pct?" "+x.pct+"%":"")).join(", "); }
+function textToGrapes(s){ return String(s||"").split(/[,;\/]/).map(x=>x.trim()).filter(Boolean).map(x=>{ const m=x.match(/^(.*?)[\s:]*(\d+(?:\.\d+)?)\s*%?$/); return m?{name:m[1].trim(),pct:+m[2]}:{name:x}; }); }
+function openForm(id, opts={}){
+  const editing = id && S.wines[id];
+  const w = editing ? {...S.wines[id]} : {type:"Red", qty:1, size:"75cl", taste:{}};
+  openSheet(el=>{
+    if(el.dataset.built===String(id)) return; el.dataset.built=String(id);
+    const f = (k,label,attrs="",full=false)=>`<div class="field ${full?"full":""}"><label for="f_${k}">${label}</label><input id="f_${k}" name="${k}" value="${esc(w[k]??"")}" ${attrs}></div>`;
+    el.innerHTML = `<div class="sheet-head"><h2>${editing?"Edit wine":"Add a bottle"}</h2>${closeBtn}</div>
+    <form id="wf" class="stack" autocomplete="off">
+      ${!editing?`<div class="card stack" style="gap:10px"><div class="field"><label for="f_find">Search by name</label><input id="f_find" placeholder="e.g. Marqués del Parral Reserva" value=""></div><div id="matches" class="list"></div>
+        <div class="btns"><label class="btn sm" id="fScanL" for="f_scan">Scan the label</label><input type="file" id="f_scan" accept="image/*" capture="environment" hidden></div>
+        <div class="legendnote" id="aiNote">Snap the label, or just type the name. Claude fills in the bottle photo, region, grapes and drinking window in the Sunday refresh.</div></div>`:""}
+      <div class="grid">
+        ${f("name","Wine name",'required',true)}
+        ${f("producer","Producer")}
+        ${f("vintage","Vintage",'inputmode="numeric" placeholder="NV"')}
+        <div class="field"><label for="f_type">Type</label><select id="f_type" name="type">${TYPES.map(t=>`<option ${w.type===t?"selected":""}>${t}</option>`).join("")}</select></div>
+        <div class="field"><label for="f_size">Bottle size</label><select id="f_size" name="size">${["37.5cl","50cl","75cl","150cl","300cl"].map(s=>`<option ${ (w.size||"75cl")===s?"selected":""}>${s}</option>`).join("")}</select></div>
+        ${f("region","Region")}
+        ${f("country","Country")}
+        ${f("qty","Bottles",'type="number" min="0" inputmode="numeric"')}
+        ${f("price","Price paid (£ each)",'inputmode="decimal"')}
+        ${f("value","Current value (£ each)",'inputmode="decimal"')}
+        ${f("rating","My rating (0–5)",'type="number" min="0" max="5" step="0.5"')}
+      </div>
+      <div class="card stack" style="gap:10px"><h3 style="margin:0">Drinking window</h3>
+        <div class="grid">${f("drinkFrom","Drink from",'inputmode="numeric"')}${f("drinkTo","Drink until",'inputmode="numeric"')}${f("peakFrom","Peak from (optional)",'inputmode="numeric"')}${f("peakTo","Peak until (optional)",'inputmode="numeric"')}</div>
+        <div class="row between"><span class="legendnote" id="phNote"></span><button type="button" class="btn sm" id="fSuggest">Suggest a window</button></div></div>
+      <div class="grid">
+        <div class="field full"><label for="f_tags">Tags (comma separated)</label><input id="f_tags" name="tags" value="${esc((w.tags||[]).join(", "))}" placeholder="gift, special occasion, BBQ"></div>
+        <div class="field full"><label for="f_grapes">Grapes (with % if known)</label><input id="f_grapes" name="grapes" value="${esc(grapesToText(w.grapes))}" placeholder="Tempranillo 80%, Graciano 20%"></div>
+        ${f("serveTemp","Serving temp (°C)",'inputmode="numeric"')}
+        ${f("decant","Decanting (minutes)",'inputmode="numeric"')}
+        ${f("location","Storage note",'placeholder="e.g. box in the garage"',true)}
+      </div>
+      <div class="card"><h3>Taste</h3><div class="grid">${["intensity","tannin","sweetness","acidity"].map(k=>`<div class="field"><label for="f_t_${k}">${k[0].toUpperCase()+k.slice(1)} <span id="tv_${k}">${(w.taste||{})[k]||"–"}</span></label><input type="range" min="0" max="5" step="1" id="f_t_${k}" name="t_${k}" value="${(w.taste||{})[k]||0}"></div>`).join("")}</div></div>
+      <div class="card row" style="gap:12px"><span id="fPhotoPrev">${art(w,"md")}</span><div class="stack" style="gap:6px;flex:1;min-width:0"><b style="font-size:14px">Bottle photo</b><span class="legendnote" id="fPhotoNote">${w.photo?"Tap to change the photo.":"Shown instead of the icon. A label scan is used automatically."}</span><label class="btn sm" for="f_photo" style="align-self:flex-start">${w.photo?"Change photo":"Add a photo"}</label><input type="file" id="f_photo" accept="image/*" capture="environment" hidden></div></div>
+      <div class="field"><label for="f_notes">Notes</label><textarea id="f_notes" name="notes">${esc(w.notes||"")}</textarea></div>
+      <div class="btns"><button class="btn primary" type="submit">${editing?"Save changes":"Add to cellar"}</button>${editing?`<button type="button" class="btn danger" id="fDel">Delete wine</button>`:""}</div>
+      <div id="delConfirm" hidden class="banner warn row between"><span>Delete this wine and its bottles?</span><button type="button" class="btn sm danger" id="fDelYes">Delete</button></div>
+    </form>`;
+    wireClose(el);
+    const form = $("#wf",el);
+    const val = k => form.elements[k]?.value ?? "";
+    const setv = (k,v) => { if(v==null||v==="") return; if(form.elements[k]) form.elements[k].value = v; };
+    const updPh = ()=>{ const p = phaseOf({drinkFrom:val("drinkFrom"),drinkTo:val("drinkTo"),peakFrom:val("peakFrom"),peakTo:val("peakTo")}); $("#phNote",el).innerHTML = p ? `Now: <b class="ph-${p}">${p}</b> · apogee ${apogeeText({drinkFrom:val("drinkFrom"),drinkTo:val("drinkTo"),peakFrom:val("peakFrom"),peakTo:val("peakTo")})}` : "Phase appears once both years are set."; };
+    ["drinkFrom","drinkTo","peakFrom","peakTo"].forEach(k=>form.elements[k].addEventListener("input",updPh)); updPh();
+    ["intensity","tannin","sweetness","acidity"].forEach(k=>form.elements["t_"+k].addEventListener("input",e=>$("#tv_"+k,el).textContent=e.target.value||"–"));
+    $("#fSuggest",el).onclick=()=>{ const s=suggestWindow(val("type"), val("vintage")); setv("drinkFrom",s.drinkFrom); setv("drinkTo",s.drinkTo); updPh(); };
+    const apply = d => {
+      if(!d || typeof d!=="object") return;
+      ["name","producer","vintage","region","country","drinkFrom","drinkTo","peakFrom","peakTo","serveTemp","decant"].forEach(k=>{ if(d[k]!=null && d[k]!=="" ) setv(k, d[k]); });
+      if(d.type && TYPES.includes(d.type)) form.elements.type.value = d.type;
+      if(Array.isArray(d.grapes) && d.grapes.length) form.elements.grapes.value = grapesToText(d.grapes.map(g=>typeof g==="string"?{name:g}:g));
+      if(d.taste) ["intensity","tannin","sweetness","acidity"].forEach(k=>{ if(d.taste[k]){ form.elements["t_"+k].value=d.taste[k]; $("#tv_"+k,el).textContent=d.taste[k]; } });
+      updPh();
+    };
+    if(!editing){
+      const find = $("#f_find",el);
+      find.addEventListener("input", ()=>{
+        const q = find.value.trim().toLowerCase(); form.elements.name.value = find.value;
+        const m = q.length<2 ? [] : wineList().filter(x=>(x.name+" "+(x.producer||"")).toLowerCase().includes(q)).slice(0,4);
+        $("#matches",el).innerHTML = m.map(x=>`<button type="button" class="kv" style="background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left" data-m="${esc(x.id)}"><span>${esc(x.name)} ${esc(x.vintage||"NV")}</span><span>×${esc(x.qty)} · add one</span></button>`).join("");
+        $("#matches",el).querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{ const ww=S.wines[b.dataset.m]; save("wines",b.dataset.m,{...ww, qty:(num(ww.qty)||0)+1}); toast(`Added another ${ww.name}`); closeSheet(); });
+      });
+      const note = $("#aiNote",el);
+      const SCHEMA = `Reply with JSON only: {"name":string,"producer":string,"vintage":number|null,"type":one of ${JSON.stringify(TYPES)},"region":string,"country":string,"grapes":[{"name":string,"pct":number|null}],"drinkFrom":number,"drinkTo":number,"peakFrom":number,"peakTo":number,"serveTemp":number,"decant":number,"taste":{"intensity":1-5,"tannin":1-5,"sweetness":1-5,"acidity":1-5}}. Use typical values for this wine and vintage; use null where you really cannot tell. Drinking years are calendar years. The current year is ${YEAR}.`;
+      $("#f_scan",el).onchange = e=>{
+        const file = e.target.files[0]; if(!file) return;
+        pendingLabel = file; note.textContent = "Label photo added. Claude will read it in the Sunday refresh.";
+        e.target.value="";
+      };
+    }
+    let pendingPhoto = null, pendingLabel = null;
+    const setPending = f => { pendingPhoto=f; const u=URL.createObjectURL(f); $("#fPhotoPrev",el).innerHTML=`<span class="art md has-photo"><img src="${u}" alt=""></span>`; $("#fPhotoNote",el).textContent="Photo will be saved with the wine."; };
+    $("#f_photo",el).onchange=e=>{ const f=e.target.files[0]; if(f) setPending(f); e.target.value=""; };
+    form._setPending = setPending;
+    $("#fDel",el)?.addEventListener("click",()=>{ $("#delConfirm",el).hidden=false; });
+    $("#fDelYes",el)?.addEventListener("click",()=>{ removeDoc("wines",id); closeSheet(); toast("Wine deleted"); });
+    form.addEventListener("submit", e=>{
+      e.preventDefault();
+      const name = val("name").trim(); if(!name){ form.elements.name.focus(); return; }
+      const out = {...(editing?S.wines[id]:{}),
+        name, producer:val("producer").trim(), vintage: num(val("vintage")) || "", type:val("type"), size:val("size"),
+        region:val("region").trim(), country:val("country").trim(), qty: Math.max(0, Math.round(num(val("qty")) ?? 1)),
+        price:num(val("price")), value:num(val("value")), rating:num(val("rating")),
+        drinkFrom:num(val("drinkFrom")), drinkTo:num(val("drinkTo")), peakFrom:num(val("peakFrom")), peakTo:num(val("peakTo")),
+        tags: val("tags").split(",").map(s=>s.trim().replace(/^#/,"")).filter(Boolean),
+        grapes: textToGrapes(val("grapes")), serveTemp:num(val("serveTemp")), decant:num(val("decant")),
+        location: val("location").trim(), notes: val("notes"),
+        taste: Object.fromEntries(["intensity","tannin","sweetness","acidity"].map(k=>[k, +val("t_"+k) || 0])) };
+      if(!editing){ out.addedAt = Date.now(); out.slots = opts.slot ? [opts.slot] : []; out.needsEnrich = true; }
+      else if(["drinkFrom","drinkTo","peakFrom","peakTo"].some(k=>JSON.stringify(out[k]??null)!==JSON.stringify(S.wines[id][k]??null))){ out.estimated = false; out.windowSource = "Set by you"; out.windowSourceUrl = ""; }
+      if((out.slots||[]).length > out.qty) out.slots = out.slots.slice(0,out.qty);
+      const nid = editing ? id : uid("w");
+      save("wines", nid, out);
+      if(pendingPhoto) setWinePhoto(nid, pendingPhoto);
+      if(pendingLabel) setLabelPhoto(nid, pendingLabel);
+      toast(editing ? "Saved" : `Added ${name}`);
+      openWine(nid);
+    });
+  });
+}
+// Shop-style packshots on a plain light background: make the background transparent
+// so the bottle sits on the coloured circle. Photos with busy backgrounds are left as they are.
+function cutoutWhite(ctx, W, H){
+  try{
+    const d = ctx.getImageData(0,0,W,H), px = d.data;
+    const isBg = i => { const r=px[i],g=px[i+1],b=px[i+2]; const mn=Math.min(r,g,b), mx=Math.max(r,g,b); return mn>=228 && mx-mn<=24; };
+    let edge=0, light=0;
+    for(let x=0;x<W;x++){ for(const y of [0,H-1]){ edge++; if(isBg((y*W+x)*4)) light++; } }
+    for(let y=0;y<H;y++){ for(const x of [0,W-1]){ edge++; if(isBg((y*W+x)*4)) light++; } }
+    if(light/edge < .85) return false;
+    const seen = new Uint8Array(W*H), stack = [];
+    const push = (x,y)=>{ const k=y*W+x; if(!seen[k] && isBg(k*4)){ seen[k]=1; stack.push(k); } };
+    for(let x=0;x<W;x++){ push(x,0); push(x,H-1); } for(let y=0;y<H;y++){ push(0,y); push(W-1,y); }
+    while(stack.length){ const k=stack.pop(), x=k%W, y=(k/W)|0; if(x>0)push(x-1,y); if(x<W-1)push(x+1,y); if(y>0)push(x,y-1); if(y<H-1)push(x,y+1); }
+    for(let k=0;k<W*H;k++){
+      if(seen[k]){ px[k*4+3]=0; continue; }
+      const x=k%W, y=(k/W)|0; // soften the edge next to removed background
+      if((x>0&&seen[k-1])||(x<W-1&&seen[k+1])||(y>0&&seen[k-W])||(y<H-1&&seen[k+W])) px[k*4+3]=140;
+    }
+    ctx.putImageData(d,0,0);
+    let x0=W,y0=H,x1=-1,y1=-1; for(let k=0;k<W*H;k++){ if(!seen[k]){ const x=k%W,y=(k/W)|0; if(x<x0)x0=x; if(x>x1)x1=x; if(y<y0)y0=y; if(y>y1)y1=y; } }
+    return x1<0 ? false : {x:Math.max(0,x0-4), y:Math.max(0,y0-4), w:Math.min(W,x1+5)-Math.max(0,x0-4), h:Math.min(H,y1+5)-Math.max(0,y0-4)};
+  }catch(e){ return false; }
+}
+function shrink(file){
+  return new Promise((res)=>{
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = ()=>{ const s = Math.min(1, 1400/Math.max(img.width,img.height)); const c=document.createElement("canvas"); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
+      const ctx=c.getContext("2d"); ctx.drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); const cut=cutoutWhite(ctx,c.width,c.height); let out=c; if(cut){ out=document.createElement("canvas"); out.width=cut.w; out.height=cut.h; out.getContext("2d").drawImage(c,cut.x,cut.y,cut.w,cut.h,0,0,cut.w,cut.h); } out.toBlob(b=>res(b||file), cut?"image/png":"image/jpeg", .85); };
+    img.onerror = ()=>res(file); img.src = url;
+  });
+}
+
+// ---------- stats ----------
+function donut(byType){
+  const entries = Object.entries(byType).filter(e=>e[1]>0).sort((a,b)=>b[1]-a[1]);
+  const total = entries.reduce((s,e)=>s+e[1],0)||1;
+  let a = -Math.PI/2; const R=60, r=38, cx=70, cy=70;
+  const arcs = entries.map(([t,n])=>{ const a2 = a + n/total*Math.PI*2 - (entries.length>1?0.02:0); const large = (a2-a)>Math.PI?1:0;
+    const p = `M${cx+R*Math.cos(a)},${cy+R*Math.sin(a)} A${R},${R} 0 ${large} 1 ${cx+R*Math.cos(a2)},${cy+R*Math.sin(a2)} L${cx+r*Math.cos(a2)},${cy+r*Math.sin(a2)} A${r},${r} 0 ${large} 0 ${cx+r*Math.cos(a)},${cy+r*Math.sin(a)}Z`;
+    a = a2 + (entries.length>1?0.02:0); return `<path d="${entries.length===1?`M${cx-R},${cy}a${R},${R} 0 1 0 ${2*R},0a${R},${R} 0 1 0 ${-2*R},0M${cx-r},${cy}a${r},${r} 0 1 1 ${2*r},0a${r},${r} 0 1 1 ${-2*r},0`:p}" fill="${TYPE_COL[t]||"#888"}" fill-rule="evenodd"/>`; });
+  return `<div class="donut-wrap"><svg viewBox="0 0 140 140" role="img" aria-label="Bottles by type">${arcs.join("")}<text x="70" y="68" text-anchor="middle" font-family="var(--font-display)" font-weight="700" font-size="24" fill="var(--fg)">${total===1&&!entries.length?0:total}</text><text x="70" y="86" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--font-body)">bottles</text></svg>
+  <div style="flex:1;min-width:140px">${entries.map(([t,n])=>`<div class="kv"><span class="row" style="gap:8px"><i style="width:10px;height:10px;border-radius:50%;background:${TYPE_COL[t]};display:inline-block"></i>${t}</span><span>${n} · ${Math.round(n/total*100)}%</span></div>`).join("")}</div></div>`;
+}
+// ---------- calendar ----------
+const CAL = { mode:"vintage", pick:null };
+try{ const m=localStorage.getItem("kc-cal"); if(m==="vintage"||m==="best") CAL.mode=m; }catch(e){}
+// Best year to drink: the middle of the peak window, never earlier than this year.
+function bestYear(w){ const r=windowOf(w); if(!r) return null; if(r.pt < YEAR) return "past"; return Math.max(YEAR, Math.round((r.pf+r.pt)/2)); }
+function calKey(w){ return CAL.mode==="vintage" ? (num(w.vintage)||"NV") : (bestYear(w) ?? "none"); }
+function calLabel(k){ return {NV:"Non-vintage", past:"Past peak", none:"No window"}[k] || String(k); }
+function setCalMode(m){ if(m===CAL.mode) return; CAL.mode=m; CAL.pick=null; try{ localStorage.setItem("kc-cal",m); }catch(e){} renderCalendar(); }
+function renderCalendar(){
+  const el = $("#view-calendar");
+  const ws = inStock();
+  const groups = new Map();
+  ws.forEach(w=>{ const k=calKey(w); if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(w); });
+  const ys = [...groups.keys()].filter(k=>typeof k==="number");
+  let keys = [];
+  if(CAL.mode==="vintage"){
+    if(ys.length){ const lo=Math.min(...ys), hi=Math.max(...ys); for(let y=lo;y<=hi;y++) keys.push(y); }
+    if(groups.has("NV")) keys.push("NV");
+  } else {
+    if(groups.has("past")) keys.push("past");
+    const hi = Math.max(YEAR+3, ...(ys.length?ys:[YEAR])); for(let y=YEAR;y<=hi;y++) keys.push(y);
+    if(groups.has("none")) keys.push("none");
+  }
+  if(CAL.pick!=null && !groups.has(CAL.pick)) CAL.pick=null;
+  const bottles = list => list.reduce((n,w)=>n+(num(w.qty)||0),0);
+  const sortIn = list => list.slice().sort((a,b)=> CAL.mode==="vintage" ? String(a.producer||a.name).localeCompare(String(b.producer||b.name)) : (num(a.vintage)||0)-(num(b.vintage)||0));
+  const tiles = keys.map(k=>{
+    const list = groups.get(k)||[]; const n = bottles(list);
+    const dots = list.flatMap(w=>Array(Math.min(num(w.qty)||0,6)).fill(DISC_COL[w.type]||DISC_COL.Red)).slice(0,12).map(c=>`<span class="dot" style="background:${c}"></span>`).join("");
+    const word = typeof k!=="number";
+    return `<button class="ctile${n?"":" none"}${CAL.mode==="best"&&k===YEAR?" now":""}" data-k="${esc(String(k))}" ${n?"":"disabled"} aria-pressed="${CAL.pick===k}"><span class="y${word?" word":""}">${esc(word?calLabel(k):String(k))}</span><span class="n">${n ? n+" bottle"+(n===1?"":"s") : (CAL.mode==="best"&&k===YEAR?"this year":"–")}</span><span class="dots">${dots}</span></button>`;
+  }).join("");
+  const shown = keys.filter(k=>groups.has(k) && (CAL.pick==null || CAL.pick===k));
+  const sections = shown.map(k=>{
+    const list = sortIn(groups.get(k)); const n=bottles(list);
+    const head = CAL.mode==="vintage" ? calLabel(k) : (k===YEAR ? `${k} · drink this year` : k==="past" ? "Past peak · drink soon" : k==="none" ? "No drinking window" : `Best in ${k}`);
+    return `<div class="calgroup"><div class="row between"><h2>${esc(head)}</h2><span class="sub">${n} bottle${n===1?"":"s"}</span></div><div class="list">${list.map(wcard).join("")}</div></div>`;
+  }).join("");
+  const est = CAL.mode==="best" ? ws.filter(w=>w.estimated && windowOf(w)).length : 0;
+  el.innerHTML = `<div class="seg" role="group" aria-label="Calendar view"><button data-m="vintage" aria-pressed="${CAL.mode==="vintage"}">Vintages</button><button data-m="best" aria-pressed="${CAL.mode==="best"}">Best year to drink</button></div>
+  <div class="sub">${CAL.mode==="vintage" ? "Your bottles by the year they were made." : `Each wine sits in the middle of its peak window.${est?` ${est} of these windows are estimates.`:""}`} Tap a year to see just those wines. Swipe to switch views.</div>
+  <div class="cal" id="calGrid">${tiles || ""}</div>
+  ${ws.length ? sections : `<div class="empty">No bottles yet. Tap + to add your first bottle.</div>`}`;
+  el.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>setCalMode(b.dataset.m));
+  el.querySelectorAll(".ctile[data-k]").forEach(b=>b.onclick=()=>{ const raw=b.dataset.k; const k = /^\d+$/.test(raw) ? +raw : raw; CAL.pick = CAL.pick===k ? null : k; renderCalendar(); });
+  el.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openWine(b.dataset.open));
+  const g = $("#calGrid",el); let sx=null, sy=null;
+  g.addEventListener("touchstart",e=>{ sx=e.touches[0].clientX; sy=e.touches[0].clientY; },{passive:true});
+  g.addEventListener("touchend",e=>{ if(sx==null) return; const dx=e.changedTouches[0].clientX-sx, dy=e.changedTouches[0].clientY-sy; sx=null;
+    if(Math.abs(dx)>50 && Math.abs(dx)>Math.abs(dy)*1.5) setCalMode(dx<0 ? "best" : "vintage"); },{passive:true});
+}
+
+function renderStats(t){
+  const el = $("#view-stats");
+  const stock = inStock();
+  const gain = t.value - t.invested;
+  const maxP = Math.max(1, ...PHASES.map(p=>t.phase[p]));
+  const tops = stock.filter(w=>num(w.price)&&num(w.value)).map(w=>({...w, g:(num(w.value)-num(w.price))*(num(w.qty)||0), pct:Math.round((num(w.value)-num(w.price))/num(w.price)*100)})).sort((a,b)=>b.g-a.g).slice(0,5);
+  const byRack = rackList().map(r=>({r, n: Object.keys(occupancy()).filter(k=>k.startsWith(r.id+"/")).length}));
+  const drunk = wineList().reduce((n,w)=>n+(w.consumed||0),0);
+  el.innerHTML = `<div class="tiles">
+    <div class="tile"><div class="k">Bottles</div><div class="v">${t.bottles}</div></div>
+    <div class="tile"><div class="k">Cellar value</div><div class="v">${gbp0(t.value)}</div></div>
+    <div class="tile"><div class="k">Amount paid</div><div class="v">${gbp0(t.invested)}</div></div>
+    <div class="tile"><div class="k">Gain</div><div class="v" style="color:var(${gain>=0?"--good":"--bad"})">${gain>=0?"+":"−"}${gbp0(Math.abs(gain))}</div></div>
+  </div>
+  <div class="card"><h3>By aging phase</h3><div class="stack" style="gap:10px">${PHASES.map(p=>`<button class="row" style="background:none;border:0;padding:0;text-align:left;gap:10px" data-ph="${p}"><span class="pill ph-${p}" style="width:104px;justify-content:flex-start">${p}</span><div class="bar" style="flex:1"><i style="width:${t.phase[p]/maxP*100}%;background:var(--${p.toLowerCase()})"></i></div><b style="width:28px;text-align:right;font-variant-numeric:tabular-nums">${t.phase[p]}</b></button>`).join("")}
+    ${t.phase.none?`<div class="sub">${t.phase.none} bottle${t.phase.none===1?"":"s"} without a drinking window.</div>`:""}</div></div>
+  <div class="card"><h3>By type</h3>${stock.length?donut(t.byType):`<div class="sub">No bottles yet.</div>`}</div>
+  <div class="card"><h3>Racks</h3>${byRack.map(({r,n})=>`<div class="kv"><span>${esc(r.name)}</span><span>${n} / ${r.cols*r.rows}</span></div>`).join("")}<div class="kv"><span>Not in a rack</span><span>${stock.reduce((n,w)=>n+Math.max(0,(num(w.qty)||0)-(w.slots||[]).length),0)}</span></div></div>
+  ${tops.length?`<div class="card"><h3>Biggest gains</h3>${tops.map(w=>`<button class="kv" style="background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left" data-open="${esc(w.id)}"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(w.name)} ${esc(w.vintage||"")}</span><span style="color:var(${w.pct>=0?"--good":"--bad"})">${w.pct>=0?"+":""}${w.pct}%</span></button>`).join("")}</div>`:""}
+  <div class="card"><h3>History</h3><div class="kv"><span>Bottles drunk in this app</span><span>${drunk}</span></div></div>`;
+  el.querySelectorAll("[data-ph]").forEach(b=>b.onclick=()=>{ UI.phase=b.dataset.ph; go("wines"); });
+  el.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openWine(b.dataset.open));
+}
+
+// ---------- settings: racks, import, export ----------
+function openSettings(focusImport){
+  openSheet(el=>{
+    const racks = rackList();
+    el.innerHTML = `<div class="sheet-head"><h2>Racks and data</h2>${closeBtn}</div>
+    <div class="stack">
+      <div class="card"><h3>Your racks</h3>${racks.map(r=>`<button class="kv" style="background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left" data-rk="${esc(r.id)}"><span>${esc(r.name)}</span><span class="sub">${r.cols} × ${r.rows} · ${r.orientation==="upright"?"upright":"lying"}</span></button>`).join("") || `<div class="sub">No racks yet.</div>`}
+        <div style="margin-top:10px"><button class="btn sm" id="stAdd">Add a rack</button></div></div>
+      <div class="card stack" style="gap:10px" id="impCard"><h3 style="margin:0">Import bottles from a CSV</h3>
+        <div class="sub">Export from Oeni or a spreadsheet as CSV. Columns are matched by name: wine, producer, vintage, type or colour, region, country, quantity, price, value, drink from, drink until, tags, grapes, notes, rack and position (like 1A).</div>
+        <label class="btn" for="csvIn">Choose a CSV file</label><input type="file" id="csvIn" accept=".csv,text/csv,.txt" hidden>
+        <div id="impOut"></div></div>
+      <div class="card stack" style="gap:10px"><h3 style="margin:0">Export</h3><button class="btn" id="stExp">Download my cellar as CSV</button></div>
+      <div class="card stack" style="gap:10px"><h3 style="margin:0">Account</h3><div class="sub">${me ? `Signed in as ${esc(me.email||"")}. Your cellar syncs between your devices.` : "Saving on this phone only."}</div>${me?`<button class="btn" id="stOut">Sign out</button>`:""}</div>
+    </div>`;
+    wireClose(el);
+    el.querySelectorAll("[data-rk]").forEach(b=>b.onclick=()=>openRackForm(b.dataset.rk));
+    $("#stAdd",el).onclick=()=>openRackForm(null);
+    $("#csvIn",el).onchange=e=>{ const f=e.target.files[0]; if(f) f.text().then(txt=>previewImport(txt, $("#impOut",el))); e.target.value=""; };
+    $("#stExp",el).onclick=exportCSV;
+    $("#stOut",el)?.addEventListener("click", ()=>{ closeSheet(); signOut(); });
+    if(focusImport) setTimeout(()=>$("#impCard",el)?.scrollIntoView({block:"center"}),50);
+  });
+}
+function openRackForm(id){
+  const r = id ? {...S.racks[id]} : {name:"",cols:4,rows:6,depth:1,orientation:"lying",facing:"neck"};
+  openSheet(el=>{
+    if(el.dataset.built===String(id)) return; el.dataset.built=String(id);
+    el.innerHTML = `<div class="sheet-head"><h2>${id?"Edit rack":"New rack"}</h2>${closeBtn}</div>
+    <form id="rf" class="stack"><div class="grid">
+      <div class="field full"><label for="r_name">Name</label><input id="r_name" name="name" required value="${esc(r.name)}" placeholder="e.g. Kitchen"></div>
+      <div class="field"><label for="r_cols">Bottles across</label><input id="r_cols" name="cols" type="number" min="1" max="26" value="${r.cols}"></div>
+      <div class="field"><label for="r_rows">Rows high</label><input id="r_rows" name="rows" type="number" min="1" max="40" value="${r.rows}"></div>
+      <div class="field"><label for="r_depth">Bottles deep</label><input id="r_depth" name="depth" type="number" min="1" max="4" value="${r.depth||1}"></div>
+      <div class="field"><label for="r_or">Bottles stored</label><select id="r_or" name="orientation"><option value="lying" ${r.orientation!=="upright"?"selected":""}>Lying down</option><option value="upright" ${r.orientation==="upright"?"selected":""}>Upright</option></select></div>
+      <div class="field full"><label for="r_face">Facing out</label><select id="r_face" name="facing"><option value="neck" ${r.facing!=="base"?"selected":""}>Neck facing out</option><option value="base" ${r.facing==="base"?"selected":""}>Base facing out</option></select></div>
+    </div>
+    <div class="legendnote">Positions are labelled by row number then column letter: 1A is the top-left space.</div>
+    <div class="photo-slot">Photo overlay: coming next, once you have a photo of this rack.</div>
+    <div class="btns"><button class="btn primary" type="submit">${id?"Save rack":"Add rack"}</button>${id?`<button type="button" class="btn danger" id="rDel">Delete rack</button>`:""}</div>
+    <div id="rDelC" hidden class="banner warn row between"><span>Delete this rack? Bottles stay in your list but lose their place.</span><button type="button" class="btn sm danger" id="rDelYes">Delete</button></div>
+    </form>`;
+    wireClose(el);
+    const form = $("#rf",el);
+    form.onsubmit = e=>{ e.preventDefault();
+      const out = {...(id?S.racks[id]:{}), name: form.elements.name.value.trim()||"Rack", cols: Math.max(1,Math.min(26,+form.elements.cols.value||4)), rows: Math.max(1,Math.min(40,+form.elements.rows.value||6)),
+        depth: Math.max(1,Math.min(4,+form.elements.depth.value||1)), orientation: form.elements.orientation.value, facing: form.elements.facing.value, order: id ? (S.racks[id].order||0) : rackList().length+1 };
+      const rid = id || (out.name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || "rack") + (S.racks[out.name.toLowerCase()] ? "-"+Date.now().toString(36) : "");
+      save("racks", rid, out);
+      // drop slots now outside the grid
+      if(id) for(const w of wineList()){ const keep=(w.slots||[]).filter(s=>{ const [r2,lab]=s.split("/"); if(r2!==id) return true; const m=lab.match(/^(\d+)([A-Z])$/); return m && +m[1]<=out.rows && LETTERS.indexOf(m[2])<out.cols; }); if(keep.length!==(w.slots||[]).length){ const {id:_,...rest}=w; save("wines",w.id,{...rest,slots:keep}); } }
+      cellarRack = rid; closeSheet(); toast("Rack saved");
+    };
+    $("#rDel",el)?.addEventListener("click",()=>$("#rDelC",el).hidden=false);
+    $("#rDelYes",el)?.addEventListener("click",()=>{ for(const w of wineList()){ if((w.slots||[]).some(s=>s.startsWith(id+"/"))){ const {id:_,...rest}=w; save("wines",w.id,{...rest,slots:(w.slots||[]).filter(s=>!s.startsWith(id+"/"))}); } } removeDoc("racks",id); cellarRack=null; closeSheet(); });
+  });
+}
+// CSV
+function parseCSV(text){
+  const delim = (text.split("\n")[0].match(/;/g)||[]).length > (text.split("\n")[0].match(/,/g)||[]).length ? ";" : ",";
+  const rows=[]; let row=[], cell="", q=false;
+  for(let i=0;i<text.length;i++){ const ch=text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=ch; }
+    else if(ch==='"') q=true; else if(ch===delim){ row.push(cell); cell=""; } else if(ch==="\n"){ row.push(cell); rows.push(row); row=[]; cell=""; } else if(ch!=="\r") cell+=ch; }
+  if(cell||row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(r=>r.some(c=>c.trim()));
+}
+const ALIASES = {
+  name:["wine","name","wine name","cuvee","cuvée","label","title"], producer:["producer","domaine","winery","estate","chateau","château","maker"],
+  vintage:["vintage","year","millesime","millésime"], type:["type","color","colour","style","couleur"], region:["region","appellation","area","région"],
+  country:["country","pays"], qty:["quantity","qty","bottles","stock","count","number of bottles","quantité"], size:["size","format","volume","bottle size"],
+  price:["price","purchase price","buy price","cost","price paid","prix"], value:["value","market value","current value","estimated value","valeur"],
+  rating:["rating","my rating","score","note"], drinkFrom:["drink from","drinkfrom","from","window start","drink start","ready from"],
+  drinkTo:["drink until","drink to","drinkto","until","window end","drink by","drink end"], peakFrom:["peak from","apogee from","apogee start"], peakTo:["peak until","peak to","apogee to","apogee end"],
+  tags:["tags","tag","labels"], grapes:["grapes","grape","varietal","variety","varieties","cepage","cépage","grape variety"], notes:["notes","note","comments","comment","tasting notes"],
+  rack:["rack","cellar","location","storage","cave"], position:["position","slot","bin","spot","place"], serveTemp:["serving temperature","temperature","serve temp"], decant:["decanting","decant"],
+  apogee:["apogee","drinking window","window"]
+};
+function mapHeaders(h){
+  const m={}; h.forEach((raw,i)=>{ const k=raw.trim().toLowerCase().replace(/[_\-]+/g," ").replace(/\s*\(.*\)$/,"");
+    for(const [f,al] of Object.entries(ALIASES)) if(m[f]==null && al.includes(k)){ m[f]=i; break; } });
+  return m;
+}
+function normType(s){ const t=String(s||"").toLowerCase(); if(/spark|champ|cava|prosecco|cr[eé]mant|mousseux/.test(t)) return "Sparkling"; if(/ros/.test(t)) return "Rosé"; if(/white|blanc|bianco/.test(t)) return "White"; if(/orange/.test(t)) return "Orange"; if(/sweet|dessert|liquoreux/.test(t)) return "Sweet"; if(/port|sherry|fortif|madeira/.test(t)) return "Fortified"; return "Red"; }
+let pendingImport = null;
+function previewImport(text, out){
+  const rows = parseCSV(text); if(rows.length<2){ out.innerHTML=`<div class="banner warn">That file has no rows to import.</div>`; return; }
+  const m = mapHeaders(rows[0]);
+  if(m.name==null){ out.innerHTML=`<div class="banner warn">Couldn't find a wine name column. Headers found: ${esc(rows[0].join(", "))}</div>`; return; }
+  const racksByName = Object.fromEntries(rackList().map(r=>[r.name.toLowerCase(), r.id]));
+  const g = (r,f)=> m[f]!=null ? (r[m[f]]||"").trim() : "";
+  const wines = rows.slice(1).map((r,i)=>{
+    const w = { name:g(r,"name"), producer:g(r,"producer"), vintage:num(g(r,"vintage"))||"", type:normType(g(r,"type")), region:g(r,"region"), country:g(r,"country"),
+      qty: num(g(r,"qty")) ?? 1, size:g(r,"size")||"75cl", price:num(g(r,"price")), value:num(g(r,"value")), rating:num(g(r,"rating")),
+      drinkFrom:num(g(r,"drinkFrom")), drinkTo:num(g(r,"drinkTo")), peakFrom:num(g(r,"peakFrom")), peakTo:num(g(r,"peakTo")),
+      tags:g(r,"tags").split(/[,;|]/).map(s=>s.trim().replace(/^#/,"")).filter(Boolean), grapes:textToGrapes(g(r,"grapes")), notes:g(r,"notes"),
+      serveTemp:num(g(r,"serveTemp")), decant:num(g(r,"decant")), addedAt: Date.now()-i, slots:[], location:"" };
+    const ap = g(r,"apogee").match(/(\d{4})\D+(\d{4})/); if(ap && !w.drinkFrom){ w.drinkFrom=+ap[1]; w.drinkTo=+ap[2]; }
+    const rk = g(r,"rack"), pos = g(r,"position").toUpperCase().split(/[,;\s]+/).filter(Boolean);
+    const rid = racksByName[rk.toLowerCase()];
+    if(rid && pos.length) w.slots = pos.filter(p=>/^\d+[A-Z]$/.test(p)).map(p=>rid+"/"+p).slice(0, w.qty);
+    else if(rk) w.location = [rk, pos.join(" ")].filter(Boolean).join(" ");
+    return w;
+  }).filter(w=>w.name);
+  pendingImport = wines;
+  const used = Object.keys(m).filter(k=>m[k]!=null).join(", ");
+  out.innerHTML = `<div class="banner">Found <b>${wines.length} wines</b> (${wines.reduce((n,w)=>n+(w.qty||0),0)} bottles). Matched columns: ${esc(used)}.</div>
+  <div class="list" style="margin-top:8px">${wines.slice(0,3).map(w=>`<div class="kv"><span>${esc(w.name)} ${esc(w.vintage||"")}</span><span>×${esc(w.qty)}</span></div>`).join("")}${wines.length>3?`<div class="sub">and ${wines.length-3} more</div>`:""}</div>
+  <div class="btns" style="margin-top:10px"><button class="btn primary" id="impGo">Import ${wines.length} wines</button></div>`;
+  $("#impGo",out).onclick = async ()=>{ const btn=$("#impGo",out); btn.disabled=true; let n=0;
+    for(const w of pendingImport){ await save("wines", uid("w"), w); n++; btn.textContent=`Importing ${n} of ${pendingImport.length}…`; }
+    pendingImport=null; out.innerHTML=`<div class="banner">Imported ${n} wines.</div>`; };
+}
+async function exportCSV(){
+  const cols = ["name","producer","vintage","type","region","country","qty","size","price","value","rating","drinkFrom","peakFrom","peakTo","drinkTo","tags","grapes","serveTemp","decant","rack","position","location","notes"];
+  const head = ["Wine","Producer","Vintage","Type","Region","Country","Quantity","Size","Price","Value","Rating","Drink from","Peak from","Peak until","Drink until","Tags","Grapes","Serving temperature","Decanting","Rack","Position","Storage","Notes"];
+  const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
+  const lines = [head.join(",")];
+  for(const w of wineList()){
+    const sl = w.slots||[]; const rid = sl[0]?.split("/")[0];
+    lines.push(cols.map(c=> c==="tags" ? (w.tags||[]).join("; ") : c==="grapes" ? grapesToText(w.grapes) : c==="rack" ? (S.racks[rid]?.name||"") : c==="position" ? sl.filter(s=>s.startsWith(rid+"/")).map(s=>s.split("/")[1]).join(" ") : w[c]).map(q).join(","));
+  }
+  const csv = lines.join("\n");
+  const file = new File([csv], "kanes-cellar.csv", { type:"text/csv" });
+  try{
+    if(navigator.canShare && navigator.canShare({ files:[file] })) { await navigator.share({ files:[file], title:"Kane's Cellar" }); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }catch(e){ if(e?.name!=="AbortError") toast("Couldn't export just now. Try again."); }
+}
+
+// ---------- boot ----------
+try{ const t = localStorage.getItem("kc-tab"); if(t && ["home","wines","cellar","calendar","stats"].includes(t)) tab=t; }catch(e){}
+go(tab);
+initStore();
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+
+</body>
+</html>
