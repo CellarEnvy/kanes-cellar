@@ -162,6 +162,7 @@ nav.tabs button[aria-current="page"]{color:var(--accent)}
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
 .facts .k{font-size:12px;color:var(--muted)}
 .facts .v{font-weight:600;font-variant-numeric:tabular-nums}
+.facts .vsrc{font-size:14px;color:var(--muted);margin-top:1px}
 .hero{display:flex;gap:16px;align-items:center}
 .hero .glyph{width:44px;height:110px;flex:none}
 .hero .t{min-width:0;display:flex;flex-direction:column;gap:4px}
@@ -829,7 +830,7 @@ function openWine(id){
       </div>
       <div class="card"><h3>Value</h3><div class="facts">
         <div><div class="k">Price paid</div><div class="v">${gbp(price)}</div></div>
-        <div><div class="k">Current value</div><div class="v">${gbp(value)} ${gain!=null?`<span style="color:var(${gain>=0?"--good":"--bad"});font-size:13px">${gain>=0?"+":""}${gain}%</span>`:""}</div></div>
+        <div><div class="k">Current value</div><div class="v">${gbp(value)} ${gain!=null?`<span style="color:var(${gain>=0?"--good":"--bad"});font-size:13px">${gain>=0?"+":""}${gain}%</span>`:""}</div>${w.valueSource?`<div class="vsrc">${esc(w.valueSource)}</div>`:""}</div>
         <div><div class="k">My rating</div><div class="stars" id="dStars">${[1,2,3,4,5].map(n=>`<button data-n="${n}" class="${(num(w.rating)||0)>=n?"on":""}" aria-label="${n} star${n>1?"s":""}">★</button>`).join("")}</div></div>
         <div><div class="k">Bottles left</div><div class="v">${q}${w.consumed?` <span class="sub">(${w.consumed} drunk)</span>`:""}</div></div>
       </div></div>
@@ -943,6 +944,7 @@ function openForm(id, opts={}){
         ${f("qty","Bottles",'type="number" min="0" inputmode="numeric"')}
         ${f("price","Price paid (£ each)",'inputmode="decimal"')}
         ${f("value","Current value (£ each)",'inputmode="decimal"')}
+        ${f("valueSource","Value from",'placeholder="e.g. Majestic"')}
         ${f("rating","My rating (0–5)",'type="number" min="0" max="5" step="0.5"')}
       </div>
       <div class="card stack" style="gap:10px"><h3 style="margin:0">Drinking window</h3>
@@ -1005,7 +1007,7 @@ function openForm(id, opts={}){
       const out = {...(editing?S.wines[id]:{}),
         name, producer:val("producer").trim(), vintage: num(val("vintage")) || "", type:val("type"), size:val("size"),
         region:val("region").trim(), country:val("country").trim(), qty: Math.max(0, Math.round(num(val("qty")) ?? 1)),
-        price:num(val("price")), value:num(val("value")), rating:num(val("rating")),
+        price:num(val("price")), value:num(val("value")), valueSource:val("valueSource").trim(), rating:num(val("rating")),
         drinkFrom:num(val("drinkFrom")), drinkTo:num(val("drinkTo")), peakFrom:num(val("peakFrom")), peakTo:num(val("peakTo")),
         tags: val("tags").split(",").map(s=>s.trim().replace(/^#/,"")).filter(Boolean),
         grapes: textToGrapes(val("grapes")), serveTemp:num(val("serveTemp")), decant:num(val("decant")),
@@ -1215,7 +1217,7 @@ const ALIASES = {
   name:["wine","name","wine name","cuvee","cuvée","label","title"], producer:["producer","domaine","winery","estate","chateau","château","maker"],
   vintage:["vintage","year","millesime","millésime"], type:["type","color","colour","style","couleur"], region:["region","appellation","area","région"],
   country:["country","pays"], qty:["quantity","qty","bottles","stock","count","number of bottles","quantité"], size:["size","format","volume","bottle size"],
-  price:["price","purchase price","buy price","cost","price paid","prix"], value:["value","market value","current value","estimated value","valeur"],
+  price:["price","purchase price","buy price","cost","price paid","prix"], value:["value","market value","current value","estimated value","valeur"], valueSource:["value source","value from","valued at","price source"],
   rating:["rating","my rating","score","note"], drinkFrom:["drink from","drinkfrom","from","window start","drink start","ready from"],
   drinkTo:["drink until","drink to","drinkto","until","window end","drink by","drink end"], peakFrom:["peak from","apogee from","apogee start"], peakTo:["peak until","peak to","apogee to","apogee end"],
   tags:["tags","tag","labels"], grapes:["grapes","grape","varietal","variety","varieties","cepage","cépage","grape variety"], notes:["notes","note","comments","comment","tasting notes"],
@@ -1237,7 +1239,7 @@ function previewImport(text, out){
   const g = (r,f)=> m[f]!=null ? (r[m[f]]||"").trim() : "";
   const wines = rows.slice(1).map((r,i)=>{
     const w = { name:g(r,"name"), producer:g(r,"producer"), vintage:num(g(r,"vintage"))||"", type:normType(g(r,"type")), region:g(r,"region"), country:g(r,"country"),
-      qty: num(g(r,"qty")) ?? 1, size:g(r,"size")||"75cl", price:num(g(r,"price")), value:num(g(r,"value")), rating:num(g(r,"rating")),
+      qty: num(g(r,"qty")) ?? 1, size:g(r,"size")||"75cl", price:num(g(r,"price")), value:num(g(r,"value")), valueSource:g(r,"valueSource")||"", rating:num(g(r,"rating")),
       drinkFrom:num(g(r,"drinkFrom")), drinkTo:num(g(r,"drinkTo")), peakFrom:num(g(r,"peakFrom")), peakTo:num(g(r,"peakTo")),
       tags:g(r,"tags").split(/[,;|]/).map(s=>s.trim().replace(/^#/,"")).filter(Boolean), grapes:textToGrapes(g(r,"grapes")), notes:g(r,"notes"),
       serveTemp:num(g(r,"serveTemp")), decant:num(g(r,"decant")), addedAt: Date.now()-i, slots:[], location:"" };
@@ -1258,8 +1260,8 @@ function previewImport(text, out){
     pendingImport=null; out.innerHTML=`<div class="banner">Imported ${n} wines.</div>`; };
 }
 async function exportCSV(){
-  const cols = ["name","producer","vintage","type","region","country","qty","size","price","value","rating","drinkFrom","peakFrom","peakTo","drinkTo","tags","grapes","serveTemp","decant","rack","position","location","notes"];
-  const head = ["Wine","Producer","Vintage","Type","Region","Country","Quantity","Size","Price","Value","Rating","Drink from","Peak from","Peak until","Drink until","Tags","Grapes","Serving temperature","Decanting","Rack","Position","Storage","Notes"];
+  const cols = ["name","producer","vintage","type","region","country","qty","size","price","value","valueSource","rating","drinkFrom","peakFrom","peakTo","drinkTo","tags","grapes","serveTemp","decant","rack","position","location","notes"];
+  const head = ["Wine","Producer","Vintage","Type","Region","Country","Quantity","Size","Price","Value","Value from","Rating","Drink from","Peak from","Peak until","Drink until","Tags","Grapes","Serving temperature","Decanting","Rack","Position","Storage","Notes"];
   const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
   const lines = [head.join(",")];
   for(const w of wineList()){
