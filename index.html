@@ -176,7 +176,9 @@ nav.tabs button[aria-current="page"]{color:var(--accent)}
 .btns .btn{flex:1 1 140px}
 .bar{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
-.taste{display:grid;grid-template-columns:90px 1fr 20px;gap:8px 10px;align-items:center;font-size:13px}
+.taste{display:grid;grid-template-columns:auto 1fr auto;gap:10px 10px;align-items:center;font-size:13px}
+.taste .r{text-align:right}.taste .scale{position:relative;height:8px;border-radius:4px;background:var(--surface-2)}.taste .scale i{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--accent)}
+.tlab{display:flex;justify-content:space-between;font-size:13px;color:var(--muted)}.tlab b{color:var(--fg);font-weight:600}
 .dots{display:flex;gap:4px}.dots i{flex:1;height:8px;border-radius:4px;background:var(--surface-2)}.dots i.on{background:var(--accent)}
 .stars{display:inline-flex;gap:2px}
 .stars button{background:none;border:0;padding:2px;font-size:20px;line-height:1;color:var(--line)}
@@ -250,6 +252,15 @@ const gbp = v => v == null ? "–" : "£" + Number(v).toLocaleString("en-GB",{mi
 const gbp0 = v => "£" + Math.round(v||0).toLocaleString("en-GB");
 const uid = p => p + "_" + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const TYPES = ["Red","White","Rosé","Sparkling","Orange","Sweet","Fortified"];
+// Taste scales, 1 to 5 from the left word to the right word. Add a line here to add a scale.
+const TASTE = [
+  {k:"body", a:"Light", b:"Heavy"},
+  {k:"dryness", a:"Sweet", b:"Dry"},
+  {k:"acidity", a:"Soft", b:"Acidic"},
+  {k:"tannin", a:"Smooth", b:"Tannic"},
+  {k:"fruit", a:"Fruity", b:"Earthy"},
+];
+function tasteOf(w){ const t = {...(w.taste||{})}; if(t.body==null && t.intensity) t.body = t.intensity; if(t.dryness==null && t.sweetness) t.dryness = 6 - t.sweetness; return t; }
 const DISC_COL = {Red:"#9b3343",White:"#c9dfa6",Rosé:"#f3b2a8",Sparkling:"#d3e3a4",Orange:"#e8a05a",Sweet:"#e0be63",Fortified:"#6e2231"};
 const TYPE_COL = {Red:"#7d2233",White:"#e6d78f",Rosé:"#eea69c",Sparkling:"#d8cb7a",Orange:"#df9346",Sweet:"#c79a2c",Fortified:"#4f1620"};
 const CAP_COL  = {Red:"#2a1015",White:"#3e5a3a",Rosé:"#c9c4bb",Sparkling:"#b8902e",Orange:"#6b4a22",Sweet:"#8a6a1c",Fortified:"#1d0b0e"};
@@ -847,7 +858,7 @@ function openWine(id){
     const gain = price && value ? Math.round((value-price)/price*100) : null;
     const others = wineList().filter(o=>o.id!==id && o.name===w.name && (o.producer||"")===(w.producer||""));
     const grapes = w.grapes||[];
-    const t = w.taste||{};
+    const t = tasteOf(w);
     el.innerHTML = `<div class="sheet-head"><h2 class="sub" style="font-family:var(--font-body);font-size:13px;font-weight:400">${esc(w.type||"Wine")}, ${esc(w.size||"75cl")}</h2><button class="btn sm" id="dEdit">Edit</button>${closeBtn}</div>
     <div class="stack">
       <div class="hero"><div style="position:relative;flex:none">${art(w,"lg")}<label class="photo-btn" for="dPhoto" aria-label="${w.photo?"Change photo":"Add a photo"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></label><input type="file" id="dPhoto" accept="image/*" capture="environment" hidden></div><div class="t"><div class="prod">${esc(w.producer||"")}</div><div class="nm">${esc(w.name)}</div><div class="sub">${esc([w.region,w.country].filter(Boolean).join(", "))}</div><div class="row" style="gap:8px;flex-wrap:wrap"><span style="font-family:var(--font-heading);font-weight:600;font-size:20px">${esc(w.vintage||"NV")}</span>${phasePill(w)}<span class="qty">${q} bottle${q===1?"":"s"}</span></div></div></div>
@@ -871,7 +882,7 @@ function openWine(id){
       </div></div>
       ${(w.tags||[]).length?`<div class="card"><h3>Tags</h3><div class="row" style="flex-wrap:wrap;gap:6px">${w.tags.map(t=>`<span class="tagchip">#${esc(t)}</span>`).join("")}</div></div>`:""}
       ${grapes.length?`<div class="card"><h3>Grapes</h3><div class="stack" style="gap:8px">${grapes.map(g=>`<div><div class="row between" style="font-size:14px"><span>${esc(g.name)}</span><span class="sub">${g.pct?esc(g.pct)+"%":""}</span></div>${g.pct?`<div class="bar"><i style="width:${Math.min(100,num(g.pct)||0)}%"></i></div>`:""}</div>`).join("")}</div></div>`:""}
-      ${Object.values(t).some(Boolean)?`<div class="card"><h3>Taste</h3><div class="taste">${["intensity","tannin","sweetness","acidity"].map(k=>`<span>${k[0].toUpperCase()+k.slice(1)}</span><div class="dots">${[1,2,3,4,5].map(n=>`<i class="${(t[k]||0)>=n?"on":""}"></i>`).join("")}</div><span class="sub">${t[k]||"–"}</span>`).join("")}</div></div>`:""}
+      ${TASTE.some(x=>t[x.k])?`<div class="card"><h3>Taste</h3><div class="taste">${TASTE.map(x=>`<span>${x.a}</span><div class="scale" role="img" aria-label="${x.a} to ${x.b}: ${t[x.k]||"not set"} of 5">${t[x.k]?`<i style="left:${(t[x.k]-1)*25}%"></i>`:""}</div><span class="r">${x.b}</span>`).join("")}</div>${w.tasteSource?`<div class="legendnote" style="margin-top:10px">${esc(w.tasteSource)}${w.tasteInferred&&w.tasteInferred.length?` Worked out from the notes, not stated: ${esc(w.tasteInferred.map(k=>{const x=TASTE.find(y=>y.k===k);return x?x.a+"–"+x.b:k;}).join(", "))}.`:""}${w.tasteSourceUrl&&/^https:\/\//.test(w.tasteSourceUrl)?` <a href="${esc(w.tasteSourceUrl)}" target="_blank" rel="noopener">Source</a>`:""}</div>`:""}</div>`:""}
       ${w.notes?`<div class="card"><h3>Notes</h3><div style="white-space:pre-wrap">${esc(w.notes)}</div></div>`:""}
       ${others.length?`<div class="card"><h3>Other vintages</h3><div class="list">${others.map(o=>`<button class="kv" style="background:none;border:0;border-bottom:1px solid var(--line);width:100%;text-align:left" data-open="${esc(o.id)}"><span>${esc(o.vintage||"NV")} ${phasePill(o)}</span><span>×${esc(o.qty)}</span></button>`).join("")}</div></div>`:""}
     </div>`;
@@ -988,7 +999,7 @@ function openForm(id, opts={}){
         ${f("decant","Decanting (minutes)",'inputmode="numeric"')}
         ${f("location","Storage note",'placeholder="e.g. box in the garage"',true)}
       </div>
-      <div class="card"><h3>Taste</h3><div class="grid">${["intensity","tannin","sweetness","acidity"].map(k=>`<div class="field"><label for="f_t_${k}">${k[0].toUpperCase()+k.slice(1)} <span id="tv_${k}">${(w.taste||{})[k]||"–"}</span></label><input type="range" min="0" max="5" step="1" id="f_t_${k}" name="t_${k}" value="${(w.taste||{})[k]||0}"></div>`).join("")}</div></div>
+      <div class="card"><h3>Taste</h3><div class="stack" style="gap:12px">${TASTE.map(x=>{const v=tasteOf(w)[x.k]||0;return `<div class="field"><div class="tlab"><label for="f_t_${x.k}">${x.a}</label><b id="tv_${x.k}">${v||"Not set"}</b><span>${x.b}</span></div><input type="range" min="0" max="5" step="1" id="f_t_${x.k}" name="t_${x.k}" value="${v}" aria-label="${x.a} to ${x.b}"></div>`;}).join("")}<div class="sub">Slide to 0 to leave a scale unset.</div></div></div>
       <div class="card row" style="gap:12px"><span id="fPhotoPrev">${art(w,"md")}</span><div class="stack" style="gap:6px;flex:1;min-width:0"><b style="font-size:14px">Bottle photo</b><span class="legendnote" id="fPhotoNote">${w.photo?"Tap to change the photo.":"Shown instead of the icon. A label scan is used automatically."}</span><label class="btn sm" for="f_photo" style="align-self:flex-start">${w.photo?"Change photo":"Add a photo"}</label><input type="file" id="f_photo" accept="image/*" capture="environment" hidden></div></div>
       <div class="field"><label for="f_notes">Notes</label><textarea id="f_notes" name="notes">${esc(w.notes||"")}</textarea></div>
       <div class="btns"><button class="btn primary" type="submit">${editing?"Save changes":"Add to cellar"}</button>${editing?`<button type="button" class="btn danger" id="fDel">Delete wine</button>`:""}</div>
@@ -1000,14 +1011,14 @@ function openForm(id, opts={}){
     const setv = (k,v) => { if(v==null||v==="") return; if(form.elements[k]) form.elements[k].value = v; };
     const updPh = ()=>{ const p = phaseOf({drinkFrom:val("drinkFrom"),drinkTo:val("drinkTo"),peakFrom:val("peakFrom"),peakTo:val("peakTo")}); $("#phNote",el).innerHTML = p ? `Now: <b class="ph-${p}">${p}</b>, apogee ${apogeeText({drinkFrom:val("drinkFrom"),drinkTo:val("drinkTo"),peakFrom:val("peakFrom"),peakTo:val("peakTo")})}` : "Phase appears once both years are set."; };
     ["drinkFrom","drinkTo","peakFrom","peakTo"].forEach(k=>form.elements[k].addEventListener("input",updPh)); updPh();
-    ["intensity","tannin","sweetness","acidity"].forEach(k=>form.elements["t_"+k].addEventListener("input",e=>$("#tv_"+k,el).textContent=e.target.value||"–"));
+    TASTE.forEach(({k})=>form.elements["t_"+k].addEventListener("input",e=>$("#tv_"+k,el).textContent=+e.target.value||"Not set"));
     $("#fSuggest",el).onclick=()=>{ const s=suggestWindow(val("type"), val("vintage")); setv("drinkFrom",s.drinkFrom); setv("drinkTo",s.drinkTo); updPh(); };
     const apply = d => {
       if(!d || typeof d!=="object") return;
       ["name","producer","vintage","region","country","drinkFrom","drinkTo","peakFrom","peakTo","serveTemp","decant"].forEach(k=>{ if(d[k]!=null && d[k]!=="" ) setv(k, d[k]); });
       if(d.type && TYPES.includes(d.type)) form.elements.type.value = d.type;
       if(Array.isArray(d.grapes) && d.grapes.length) form.elements.grapes.value = grapesToText(d.grapes.map(g=>typeof g==="string"?{name:g}:g));
-      if(d.taste) ["intensity","tannin","sweetness","acidity"].forEach(k=>{ if(d.taste[k]){ form.elements["t_"+k].value=d.taste[k]; $("#tv_"+k,el).textContent=d.taste[k]; } });
+      if(d.taste) TASTE.forEach(({k})=>{ if(d.taste[k]){ form.elements["t_"+k].value=d.taste[k]; $("#tv_"+k,el).textContent=d.taste[k]; } });
       updPh();
     };
     if(!editing){
@@ -1019,7 +1030,7 @@ function openForm(id, opts={}){
         $("#matches",el).querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{ const ww=S.wines[b.dataset.m]; save("wines",b.dataset.m,{...ww, qty:(num(ww.qty)||0)+1}); toast(`Added another ${ww.name}`); closeSheet(); });
       });
       const note = $("#aiNote",el);
-      const SCHEMA = `Reply with JSON only: {"name":string,"producer":string,"vintage":number|null,"type":one of ${JSON.stringify(TYPES)},"region":string,"country":string,"grapes":[{"name":string,"pct":number|null}],"drinkFrom":number,"drinkTo":number,"peakFrom":number,"peakTo":number,"serveTemp":number,"decant":number,"taste":{"intensity":1-5,"tannin":1-5,"sweetness":1-5,"acidity":1-5}}. Use typical values for this wine and vintage; use null where you really cannot tell. Drinking years are calendar years. The current year is ${YEAR}.`;
+      const SCHEMA = `Reply with JSON only: {"name":string,"producer":string,"vintage":number|null,"type":one of ${JSON.stringify(TYPES)},"region":string,"country":string,"grapes":[{"name":string,"pct":number|null}],"drinkFrom":number,"drinkTo":number,"peakFrom":number,"peakTo":number,"serveTemp":number,"decant":number,"taste":{${TASTE.map(x=>`"${x.k}":1-5 (1=${x.a.toLowerCase()}, 5=${x.b.toLowerCase()})`).join(",")}}}. Use typical values for this wine and vintage; use null where you really cannot tell. Drinking years are calendar years. The current year is ${YEAR}.`;
       $("#f_scan",el).onchange = e=>{
         const file = e.target.files[0]; if(!file) return;
         pendingLabel = file; note.textContent = "Label photo added. Claude will read it in the Sunday refresh.";
@@ -1043,8 +1054,9 @@ function openForm(id, opts={}){
         tags: val("tags").split(",").map(s=>s.trim().replace(/^#/,"")).filter(Boolean),
         grapes: textToGrapes(val("grapes")), serveTemp:num(val("serveTemp")), decant:num(val("decant")),
         location: val("location").trim(), notes: val("notes"),
-        taste: Object.fromEntries(["intensity","tannin","sweetness","acidity"].map(k=>[k, +val("t_"+k) || 0])) };
+        taste: Object.fromEntries(TASTE.map(({k})=>[k, +val("t_"+k) || 0])) };
       if(out.value!=null && (!editing || out.value!==num(S.wines[id].value) || out.valueSource!==(S.wines[id].valueSource||""))) out.valueCheckedAt = new Date().toISOString().slice(0,10);
+      if(editing && TASTE.some(({k})=>(out.taste[k]||0)!==(tasteOf(S.wines[id])[k]||0))){ out.tasteSource = "Set by you."; out.tasteSourceUrl = ""; out.tasteInferred = []; }
       if(!editing){ out.addedAt = Date.now(); out.slots = opts.slot ? [opts.slot] : []; out.needsEnrich = true; }
       else if(["drinkFrom","drinkTo","peakFrom","peakTo"].some(k=>JSON.stringify(out[k]??null)!==JSON.stringify(S.wines[id][k]??null))){ out.estimated = false; out.windowSource = "Set by you"; out.windowSourceUrl = ""; }
       if((out.slots||[]).length > out.qty) out.slots = out.slots.slice(0,out.qty);
