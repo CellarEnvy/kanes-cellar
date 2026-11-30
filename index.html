@@ -629,11 +629,13 @@ function renderWines(){
 // Wines Kane wants to buy. Stored in the wines table with wish:true, so they never count as cellar stock.
 function wishSeg(){ const n=wishList().length; return `<div class="seg" role="group" aria-label="Wines view" style="margin-bottom:12px"><button data-ws="0" aria-pressed="${!UI.wish}">In my cellar</button><button data-ws="1" aria-pressed="${!!UI.wish}">Wishlist<span id="wsN">${n?` (${n})`:""}</span></button></div>`; }
 function wireWishSeg(el){ el.querySelectorAll("[data-ws]").forEach(b=>b.onclick=()=>{ UI.wish = b.dataset.ws==="1"; try{ localStorage.setItem("kc-wish", UI.wish?"1":""); }catch(e){} el.dataset.built=""; renderWines(); }); }
+function wishPriceText(w){ const a=num(w.wishPrice), b=num(w.wishPriceHigh); if(a==null) return ""; return b!=null && b>a ? `£${Math.round(a)}–${Math.round(b)}` : gbp(a); }
+function wishVint(v){ const s=String(v??"").trim(); return /^\d{4}$/.test(s) ? +s : s; }
 function safeUrl(u){ return u && /^https:\/\//i.test(String(u).trim()) ? String(u).trim() : ""; }
 function wishCard(w){
-  const price = num(w.value) ?? num(w.wishPrice);
+  const price = num(w.value)!=null ? gbp(num(w.value)) : wishPriceText(w);
   return `<button class="wcard" data-wish="${esc(w.id)}">${art(w,"sm")}<div class="body"><div class="name">${esc(w.name)}</div><div class="meta">${esc([w.producer,w.region||w.country].filter(Boolean).join(", "))}</div>${w.recommendedBy?`<div class="meta">Recommended by ${esc(w.recommendedBy)}</div>`:""}</div>
-  <div class="side"><span class="vint">${esc(w.vintage||"Any")}</span>${price!=null?`<span class="qty">${gbp(price)}</span>`:""}${w.shop?`<span class="sub" style="font-size:12px">${esc(w.shop)}</span>`:""}</div></button>`;
+  <div class="side"><span class="vint">${esc(w.vintage||"Any")}</span>${price?`<span class="qty">${price}</span>`:""}${num(w.wishQty)?`<span class="sub" style="font-size:12px">Buy ${num(w.wishQty)}</span>`:""}${w.shop?`<span class="sub" style="font-size:12px">${esc(w.shop)}</span>`:""}</div></button>`;
 }
 function renderWishlist(el){
   const all = wishList(), q = (UI.wq||"").trim().toLowerCase();
@@ -657,9 +659,14 @@ function openWish(id){
       <div class="hero"><div style="flex:none">${art(w,"lg")}</div><div class="t"><div class="prod">${esc(w.producer||"")}</div><div class="nm">${esc(w.name)}</div><div class="sub">${esc([w.region,w.country].filter(Boolean).join(", "))}</div><div style="font-family:var(--font-heading);font-weight:600;font-size:20px">${esc(w.vintage||"Any vintage")}</div></div></div>
       <div class="btns">${link?`<a class="btn primary" style="text-decoration:none" href="${esc(link)}" target="_blank" rel="noopener">Buy${w.shop?` at ${esc(w.shop)}`:""}</a>`:""}<button class="btn ${link?"":"primary"}" id="wBought">I bought it</button></div>
       <div class="card"><h3>Price</h3><div class="facts">
-        <div><div class="k">Expected price</div><div class="v">${gbp(exp)}</div>${w.shop?`<div class="vsrc">${esc(w.shop)}</div>`:""}</div>
+        <div><div class="k">Expected price</div><div class="v">${wishPriceText(w)||"–"}</div>${w.shop?`<div class="vsrc">${esc(w.shop)}</div>`:""}</div>
         <div><div class="k">Price now</div><div class="v">${gbp(now)}</div>${w.valueSource?`<div class="vsrc">${esc(w.valueSource)}</div>`:""}${w.valueCheckedAt?`<div class="vsrc">Checked ${esc(fmtDay(w.valueCheckedAt))}</div>`:""}</div>
       </div></div>
+      <div class="card"><h3>Plan</h3><div class="facts">
+        <div><div class="k">Bottles to buy</div><div class="v">${num(w.wishQty)||"–"}</div></div>
+        <div><div class="k">Drink</div><div class="v">${w.drinkFrom&&w.drinkTo?esc(w.drinkFrom)+"–"+esc(w.drinkTo):"–"}</div></div>
+        <div><div class="k">Apogee</div><div class="v">${w.peakFrom&&w.peakTo?esc(w.peakFrom)+"–"+esc(w.peakTo):"–"}</div></div>
+      </div>${w.windowSource?`<div class="legendnote" style="margin-top:8px">Window source: ${esc(w.windowSource)}</div>`:""}</div>
       ${w.recommendedBy||w.notes?`<div class="card"><h3>Notes</h3>${w.recommendedBy?`<div class="kv"><span>Recommended by</span><span>${esc(w.recommendedBy)}</span></div>`:""}${w.notes?`<div style="white-space:pre-wrap;margin-top:8px">${esc(w.notes)}</div>`:""}</div>`:""}
       <div class="sub">Added ${esc(fmtDay(new Date(w.addedAt||Date.now()).toISOString().slice(0,10)))}</div>
       <div class="btns"><button class="btn danger" id="wDel">Remove from wishlist</button></div>
@@ -674,7 +681,7 @@ function openWish(id){
 }
 async function boughtWish(id){
   const w = S.wines[id]; if(!w) return;
-  const out = {...w, wish:false, qty:1, slots:[], addedAt:Date.now(), boughtFromWishlist:new Date().toISOString().slice(0,10)};
+  const out = {...w, wish:false, qty:Math.max(1, num(w.wishQty)||1), vintage: /^\d{4}$/.test(String(w.vintage)) ? +w.vintage : "", slots:[], addedAt:Date.now(), boughtFromWishlist:new Date().toISOString().slice(0,10)};
   if(out.price==null && num(w.wishPrice)!=null) out.price = num(w.wishPrice);
   await save("wines", id, out);
   toast(`${w.name} moved to your cellar`);
@@ -691,14 +698,17 @@ function openWishForm(id){
     <form id="gf" class="stack" autocomplete="off"><div class="grid">
       ${f("name","Wine name","required",true)}
       ${f("producer","Producer")}
-      ${f("vintage","Vintage",'inputmode="numeric" placeholder="Any"')}
+      ${f("vintage","Vintage",'placeholder="Any, or e.g. 2019/20"')}
       <div class="field"><label for="g_type">Type</label><select id="g_type" name="type">${TYPES.map(t=>`<option ${w.type===t?"selected":""}>${t}</option>`).join("")}</select></div>
       ${f("region","Region")}
       ${f("country","Country")}
-      ${f("wishPrice","Expected price (£)",'inputmode="decimal"')}
+      ${f("wishQty","Bottles to buy",'type="number" min="0" inputmode="numeric"')}
+      ${f("wishPrice","Price from (£ each)",'inputmode="decimal"')}
+      ${f("wishPriceHigh","Price up to (£, optional)",'inputmode="decimal"')}
       ${f("shop","Where to buy",'placeholder="e.g. Majestic"')}
       ${f("buyUrl","Shop link",'inputmode="url" autocapitalize="off" placeholder="Paste the shop page link"',true)}
       ${f("recommendedBy","Recommended by",'placeholder="e.g. a friend, a restaurant"',true)}
+      ${f("drinkFrom","Drink from",'inputmode="numeric"')}${f("drinkTo","Drink until",'inputmode="numeric"')}${f("peakFrom","Apogee from",'inputmode="numeric"')}${f("peakTo","Apogee until",'inputmode="numeric"')}
     </div>
     <div class="field"><label for="g_notes">Notes</label><textarea id="g_notes" name="notes">${esc(w.notes||"")}</textarea></div>
     <div class="btns"><button class="btn primary" type="submit">${editing?"Save changes":"Add to wishlist"}</button></div></form>`;
@@ -708,9 +718,11 @@ function openWishForm(id){
       e.preventDefault();
       const name = val("name"); if(!name){ form.elements.name.focus(); return; }
       const url = val("buyUrl"), link = url && !/^https?:\/\//i.test(url) ? "https://"+url : url;
-      const out = {...(editing?S.wines[id]:{}), wish:true, qty:0, name, producer:val("producer"), vintage:num(val("vintage"))||"", type:val("type"), size:w.size||"75cl",
-        region:val("region"), country:val("country"), wishPrice:num(val("wishPrice")), shop:val("shop"), buyUrl:link.replace(/^http:\/\//i,"https://"), recommendedBy:val("recommendedBy"), notes:form.elements.notes.value};
+      const out = {...(editing?S.wines[id]:{}), wish:true, qty:0, name, producer:val("producer"), vintage:wishVint(val("vintage")), type:val("type"), size:w.size||"75cl",
+        region:val("region"), country:val("country"), wishQty:num(val("wishQty")), wishPrice:num(val("wishPrice")), wishPriceHigh:num(val("wishPriceHigh")),
+        drinkFrom:num(val("drinkFrom")), drinkTo:num(val("drinkTo")), peakFrom:num(val("peakFrom")), peakTo:num(val("peakTo")), shop:val("shop"), buyUrl:link.replace(/^http:\/\//i,"https://"), recommendedBy:val("recommendedBy"), notes:form.elements.notes.value};
       if(!editing){ out.addedAt = Date.now(); out.slots = []; out.needsEnrich = true; }
+      if(["drinkFrom","drinkTo","peakFrom","peakTo"].some(k=>(out[k]??null)!==(num(w[k])??null))) out.windowSource = "Set by you";
       const nid = editing ? id : uid("w");
       save("wines", nid, out);
       toast(editing ? "Saved" : `${name} added to your wishlist`);
