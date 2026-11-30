@@ -479,7 +479,8 @@ function hideSignIn(){ const el = document.getElementById("signin"); if(el) el.h
 async function signOut(){ try{ await sb?.auth.signOut(); }catch(e){} try{ localStorage.removeItem(LS_KEY); }catch(e){} S.wines={}; S.racks={}; me=null; render(); showSignIn(); }
 
 // ---------- derived ----------
-function wineList(){ return Object.entries(S.wines).map(([id,w])=>({id,...w})); }
+function wineList(){ return Object.entries(S.wines).filter(([id,w])=>!w.wish).map(([id,w])=>({id,...w})); }
+function wishList(){ return Object.entries(S.wines).filter(([id,w])=>w.wish).map(([id,w])=>({id,...w})).sort((a,b)=>(b.addedAt||0)-(a.addedAt||0)); }
 function inStock(){ return wineList().filter(w => (num(w.qty)||0) > 0); }
 function rackList(){ return Object.entries(S.racks).map(([id,r])=>({id,...r})).sort((a,b)=>(a.order||0)-(b.order||0)); }
 function slotLabel(r,c){ return (r+1) + (LETTERS[c]||"?"); }
@@ -549,6 +550,7 @@ function renderHome(t){
   ${decl.length ? `<div class="row between"><h2>Drink soon</h2><span class="sub">past their peak</span></div><div class="hscroll">${decl.map(hcard).join("")}</div>`:""}
   ${peak.length ? `<div class="row between"><h2>Ready to drink</h2><span class="sub">at their peak</span></div><div class="hscroll">${peak.map(hcard).join("")}</div>`:""}
   ${recent.length ? `<div class="row between"><h2>Recently added</h2></div><div class="hscroll">${recent.map(hcard).join("")}</div>`:""}
+  ${wishList().length ? `<button class="banner" style="border:0;text-align:left;width:100%" id="hWish"><b>${wishList().length} wine${wishList().length===1?"":"s"}</b> on your wishlist. Tap to see them.</button>`:""}
   ${unplaced ? `<button class="banner" style="border:0;text-align:left" id="hPlace"><b>${unplaced} bottle${unplaced===1?"":"s"}</b> not yet placed in a rack. Open the cellar to place them.</button>`:""}`;
   el.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openWine(b.dataset.open));
   $("#hAdd",el)?.addEventListener("click",()=>openForm());
@@ -556,6 +558,7 @@ function renderHome(t){
   $("#hPrices",el)?.addEventListener("click",()=>openPriceUpdates());
   $("#hImp",el)?.addEventListener("click",()=>openSettings(true));
   $("#hPlace",el)?.addEventListener("click",()=>go("cellar"));
+  $("#hWish",el)?.addEventListener("click",()=>{ UI.wish=true; try{ localStorage.setItem("kc-wish","1"); }catch(e){} const v=$("#view-wines"); if(v) v.dataset.built=""; go("wines"); });
 }
 function statusBanner(){
   if(S.mode==="local") return `<div class="banner warn">Not connected to your cellar database yet. Changes are saved on this phone only.</div>`;
@@ -594,16 +597,19 @@ function wcard(w){
 }
 function renderWines(){
   const el = $("#view-wines");
+  if(UI.wish){ el.dataset.built=""; renderWishlist(el); return; }
   if(!el.dataset.built){
     el.dataset.built = "1";
-    el.innerHTML = `<div class="search"><input id="q" type="search" placeholder="Search wines" aria-label="Search wines"><select class="small" id="sort" aria-label="Sort"><option value="added">Recently added</option><option value="phase">Drink first</option><option value="vintage">Vintage</option><option value="value">Value</option><option value="price">Price paid</option><option value="name">Name</option></select></div>
+    el.innerHTML = `${wishSeg()}<div class="search"><input id="q" type="search" placeholder="Search wines" aria-label="Search wines"><select class="small" id="sort" aria-label="Sort"><option value="added">Recently added</option><option value="phase">Drink first</option><option value="vintage">Vintage</option><option value="value">Value</option><option value="price">Price paid</option><option value="name">Name</option></select></div>
     <div class="chips" id="fType"></div><div class="chips" id="fPhase"></div><div class="chips" id="fTag"></div><div class="chips" id="fRack"></div>
     <div class="row between"><span class="sub" id="count"></span><label class="sub row" style="gap:6px"><input type="checkbox" id="showAll"> Show finished</label></div>
     <div class="list" id="wl"></div>`;
     $("#q",el).addEventListener("input",e=>{UI.q=e.target.value; renderWines();});
     $("#sort",el).addEventListener("change",e=>{UI.sort=e.target.value; renderWines();});
     $("#showAll",el).addEventListener("change",e=>{UI.showAll=e.target.checked; renderWines();});
+    wireWishSeg(el);
   }
+  const wsN = $("#wsN",el); if(wsN) wsN.textContent = wishList().length ? ` (${wishList().length})` : "";
   const tags = [...new Set(wineList().flatMap(w=>w.tags||[]))].sort();
   const chipRow = (id, key, opts) => { $("#"+id,el).innerHTML = opts.map(([v,l])=>`<button class="chip" data-k="${key}" data-v="${esc(v)}" aria-pressed="${UI[key]===v}">${esc(l)}</button>`).join(""); };
   chipRow("fType","type",TYPES.filter(t=>wineList().some(w=>w.type===t)).map(t=>[t,t]));
@@ -617,6 +623,100 @@ function renderWines(){
   $("#count",el).textContent = `${ws.length} wine${ws.length===1?"":"s"}, ${btl} bottle${btl===1?"":"s"}`;
   $("#wl",el).innerHTML = ws.length ? ws.map(wcard).join("") : `<div class="empty">${wineList().length ? "No wines match these filters." : "No wines yet. Tap + to add your first bottle."}</div>`;
   $("#wl",el).querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openWine(b.dataset.open));
+}
+
+// ---------- wishlist ----------
+// Wines Kane wants to buy. Stored in the wines table with wish:true, so they never count as cellar stock.
+function wishSeg(){ const n=wishList().length; return `<div class="seg" role="group" aria-label="Wines view" style="margin-bottom:12px"><button data-ws="0" aria-pressed="${!UI.wish}">In my cellar</button><button data-ws="1" aria-pressed="${!!UI.wish}">Wishlist<span id="wsN">${n?` (${n})`:""}</span></button></div>`; }
+function wireWishSeg(el){ el.querySelectorAll("[data-ws]").forEach(b=>b.onclick=()=>{ UI.wish = b.dataset.ws==="1"; try{ localStorage.setItem("kc-wish", UI.wish?"1":""); }catch(e){} el.dataset.built=""; renderWines(); }); }
+function safeUrl(u){ return u && /^https:\/\//i.test(String(u).trim()) ? String(u).trim() : ""; }
+function wishCard(w){
+  const price = num(w.value) ?? num(w.wishPrice);
+  return `<button class="wcard" data-wish="${esc(w.id)}">${art(w,"sm")}<div class="body"><div class="name">${esc(w.name)}</div><div class="meta">${esc([w.producer,w.region||w.country].filter(Boolean).join(", "))}</div>${w.recommendedBy?`<div class="meta">Recommended by ${esc(w.recommendedBy)}</div>`:""}</div>
+  <div class="side"><span class="vint">${esc(w.vintage||"Any")}</span>${price!=null?`<span class="qty">${gbp(price)}</span>`:""}${w.shop?`<span class="sub" style="font-size:12px">${esc(w.shop)}</span>`:""}</div></button>`;
+}
+function renderWishlist(el){
+  const all = wishList(), q = (UI.wq||"").trim().toLowerCase();
+  const ws = q ? all.filter(w=>[w.name,w.producer,w.region,w.country,w.vintage,w.shop,w.recommendedBy,w.notes].join(" ").toLowerCase().includes(q)) : all;
+  el.innerHTML = `${wishSeg()}
+  <div class="row between" style="gap:10px;margin-bottom:10px"><span class="sub">${all.length} wine${all.length===1?"":"s"} you'd like to buy</span><button class="btn sm primary" id="wAdd">Add to wishlist</button></div>
+  ${all.length>5?`<div class="search"><input id="wq" type="search" placeholder="Search wishlist" aria-label="Search wishlist" value="${esc(UI.wq||"")}"></div>`:""}
+  <div class="list">${ws.length ? ws.map(wishCard).join("") : `<div class="empty">${all.length?"Nothing matches that search.":"Your wishlist is empty. Add wines you'd like to buy, with where to get them and who recommended them."}</div>`}</div>`;
+  wireWishSeg(el);
+  $("#wAdd",el).onclick=()=>openWishForm();
+  const wq=$("#wq",el); if(wq){ wq.oninput=e=>{ UI.wq=e.target.value; const pos=e.target.selectionStart; renderWishlist(el); const n=$("#wq",el); n.focus(); try{ n.setSelectionRange(pos,pos); }catch(_){} }; }
+  el.querySelectorAll("[data-wish]").forEach(b=>b.onclick=()=>openWish(b.dataset.wish));
+}
+function openWish(id){
+  closeSheet();
+  openSheet(el=>{
+    const w0 = S.wines[id]; if(!w0 || !w0.wish){ closeSheet(); return; }
+    const w = {id,...w0}, link = safeUrl(w.buyUrl), now = num(w.value), exp = num(w.wishPrice);
+    el.innerHTML = `<div class="sheet-head"><h2 class="sub" style="font-family:var(--font-body);font-size:13px;font-weight:400">Wishlist, ${esc(w.type||"Wine")}</h2><button class="btn sm" id="wEdit">Edit</button>${closeBtn}</div>
+    <div class="stack">
+      <div class="hero"><div style="flex:none">${art(w,"lg")}</div><div class="t"><div class="prod">${esc(w.producer||"")}</div><div class="nm">${esc(w.name)}</div><div class="sub">${esc([w.region,w.country].filter(Boolean).join(", "))}</div><div style="font-family:var(--font-heading);font-weight:600;font-size:20px">${esc(w.vintage||"Any vintage")}</div></div></div>
+      <div class="btns">${link?`<a class="btn primary" style="text-decoration:none" href="${esc(link)}" target="_blank" rel="noopener">Buy${w.shop?` at ${esc(w.shop)}`:""}</a>`:""}<button class="btn ${link?"":"primary"}" id="wBought">I bought it</button></div>
+      <div class="card"><h3>Price</h3><div class="facts">
+        <div><div class="k">Expected price</div><div class="v">${gbp(exp)}</div>${w.shop?`<div class="vsrc">${esc(w.shop)}</div>`:""}</div>
+        <div><div class="k">Price now</div><div class="v">${gbp(now)}</div>${w.valueSource?`<div class="vsrc">${esc(w.valueSource)}</div>`:""}${w.valueCheckedAt?`<div class="vsrc">Checked ${esc(fmtDay(w.valueCheckedAt))}</div>`:""}</div>
+      </div></div>
+      ${w.recommendedBy||w.notes?`<div class="card"><h3>Notes</h3>${w.recommendedBy?`<div class="kv"><span>Recommended by</span><span>${esc(w.recommendedBy)}</span></div>`:""}${w.notes?`<div style="white-space:pre-wrap;margin-top:8px">${esc(w.notes)}</div>`:""}</div>`:""}
+      <div class="sub">Added ${esc(fmtDay(new Date(w.addedAt||Date.now()).toISOString().slice(0,10)))}</div>
+      <div class="btns"><button class="btn danger" id="wDel">Remove from wishlist</button></div>
+      <div id="wDelC" hidden class="banner warn row between"><span>Remove ${esc(w.name)} from your wishlist?</span><button class="btn sm danger" id="wDelYes">Remove</button></div>
+    </div>`;
+    wireClose(el);
+    $("#wEdit",el).onclick=()=>openWishForm(id);
+    $("#wDel",el).onclick=()=>{ $("#wDelC",el).hidden=false; };
+    $("#wDelYes",el).onclick=()=>{ removeDoc("wines",id); closeSheet(); toast("Removed from wishlist"); };
+    $("#wBought",el).onclick=()=>boughtWish(id);
+  });
+}
+async function boughtWish(id){
+  const w = S.wines[id]; if(!w) return;
+  const out = {...w, wish:false, qty:1, slots:[], addedAt:Date.now(), boughtFromWishlist:new Date().toISOString().slice(0,10)};
+  if(out.price==null && num(w.wishPrice)!=null) out.price = num(w.wishPrice);
+  await save("wines", id, out);
+  toast(`${w.name} moved to your cellar`);
+  openForm(id);
+}
+function openWishForm(id){
+  const editing = id && S.wines[id];
+  const w = editing ? {...S.wines[id]} : {type:"Red", size:"75cl"};
+  closeSheet();
+  openSheet(el=>{
+    if(el.dataset.built===String(id)) return; el.dataset.built=String(id);
+    const f = (k,label,attrs="",full=false)=>`<div class="field ${full?"full":""}"><label for="g_${k}">${label}</label><input id="g_${k}" name="${k}" value="${esc(w[k]??"")}" ${attrs}></div>`;
+    el.innerHTML = `<div class="sheet-head"><h2>${editing?"Edit wishlist wine":"Add to wishlist"}</h2>${closeBtn}</div>
+    <form id="gf" class="stack" autocomplete="off"><div class="grid">
+      ${f("name","Wine name","required",true)}
+      ${f("producer","Producer")}
+      ${f("vintage","Vintage",'inputmode="numeric" placeholder="Any"')}
+      <div class="field"><label for="g_type">Type</label><select id="g_type" name="type">${TYPES.map(t=>`<option ${w.type===t?"selected":""}>${t}</option>`).join("")}</select></div>
+      ${f("region","Region")}
+      ${f("country","Country")}
+      ${f("wishPrice","Expected price (£)",'inputmode="decimal"')}
+      ${f("shop","Where to buy",'placeholder="e.g. Majestic"')}
+      ${f("buyUrl","Shop link",'inputmode="url" autocapitalize="off" placeholder="Paste the shop page link"',true)}
+      ${f("recommendedBy","Recommended by",'placeholder="e.g. a friend, a restaurant"',true)}
+    </div>
+    <div class="field"><label for="g_notes">Notes</label><textarea id="g_notes" name="notes">${esc(w.notes||"")}</textarea></div>
+    <div class="btns"><button class="btn primary" type="submit">${editing?"Save changes":"Add to wishlist"}</button></div></form>`;
+    wireClose(el);
+    const form = $("#gf",el), val = k => (form.elements[k]?.value ?? "").trim();
+    form.addEventListener("submit", e=>{
+      e.preventDefault();
+      const name = val("name"); if(!name){ form.elements.name.focus(); return; }
+      const url = val("buyUrl"), link = url && !/^https?:\/\//i.test(url) ? "https://"+url : url;
+      const out = {...(editing?S.wines[id]:{}), wish:true, qty:0, name, producer:val("producer"), vintage:num(val("vintage"))||"", type:val("type"), size:w.size||"75cl",
+        region:val("region"), country:val("country"), wishPrice:num(val("wishPrice")), shop:val("shop"), buyUrl:link.replace(/^http:\/\//i,"https://"), recommendedBy:val("recommendedBy"), notes:form.elements.notes.value};
+      if(!editing){ out.addedAt = Date.now(); out.slots = []; out.needsEnrich = true; }
+      const nid = editing ? id : uid("w");
+      save("wines", nid, out);
+      toast(editing ? "Saved" : `${name} added to your wishlist`);
+      openWish(nid);
+    });
+  });
 }
 
 // ---------- cellar (3D canvas) ----------
@@ -1474,6 +1574,7 @@ async function exportCSV(){
 }
 
 // ---------- boot ----------
+try{ UI.wish = localStorage.getItem("kc-wish")==="1"; }catch(e){}
 try{ const t = localStorage.getItem("kc-tab"); if(t && ["home","wines","cellar","pick","calendar","stats"].includes(t)) tab=t; }catch(e){}
 go(tab);
 initStore();
