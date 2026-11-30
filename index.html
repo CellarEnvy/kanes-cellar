@@ -826,7 +826,7 @@ const closeBtn = `<button class="iconbtn" data-close aria-label="Close"><svg vie
 function wireClose(el){ el.querySelectorAll("[data-close]").forEach(b=>b.onclick=closeSheet); }
 // ---------- bottle picker ----------
 const PICK_TYPES = ["Red","White","Rosé","Orange","Sparkling","Rosé Sparkling"];
-function pickType(w){ if(w.type==="Sparkling" && /ros[eéa]|rosato|rosado|pink/i.test([w.name,w.notes,(w.tags||[]).join(" ")].join(" "))) return "Rosé Sparkling"; return w.type==="Rosé Sparkling" ? "Rosé Sparkling" : w.type; }
+function pickType(w){ if(w.type==="Sparkling" && /(?<![a-z])ros(?:é|e|ato|ado)(?![a-z])|\bpink\b/i.test([w.name,w.notes,(w.tags||[]).join(" ")].join(" "))) return "Rosé Sparkling"; return w.type==="Rosé Sparkling" ? "Rosé Sparkling" : w.type; }
 const PICK_PHASES = ["Decline","Peak","Maturity","Youth"];
 const PICK_STEPS = ["type","price","phase","taste","vintage","country","style"];
 function pickMatch(w, P, upto){
