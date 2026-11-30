@@ -356,6 +356,7 @@ async function loadAll(){
   S.wines = Object.fromEntries(w.data.map(x=>[x.id, x.data]));
   S.racks = Object.fromEntries(r.data.map(x=>[x.id, x.data]));
   S.ready = true; lsSave(); render();
+  try{ const u = await sb.from("price_updates").select("id,wine_id,value,source,url,note,checked_at").eq("status","pending"); if(!u.error){ S.updates = u.data.map(x=>({...x, value:Number(x.value)})); render(); } }catch(e){}
   if(!r.data.length && !w.data.length){ for(const [id, rk] of Object.entries(defaultRacks())) await save("racks", id, rk); }
 }
 function setTitle(name){ const h=document.getElementById("title"); if(h && h.firstChild && h.firstChild.nodeType===3) h.firstChild.nodeValue = name; document.title = name; }
@@ -513,7 +514,9 @@ function renderHome(t){
   const peak = stock.filter(w=>phaseOf(w)==="Peak"), decl = stock.filter(w=>phaseOf(w)==="Decline");
   const recent = [...stock].sort((a,b)=>(b.addedAt||0)-(a.addedAt||0)).slice(0,8);
   const unplaced = stock.reduce((n,w)=>n+Math.max(0,(num(w.qty)||0)-(w.slots||[]).length),0);
+  const nUp = (S.updates||[]).filter(u=>S.wines[u.wine_id]).length;
   el.innerHTML = `${banner}
+  ${nUp ? `<button class="banner" style="border:0;text-align:left;width:100%" id="hPrices"><b>${nUp} price update${nUp===1?"":"s"}</b> from this month's check. Tap to review.</button>`:""}
   ${stock.length===0 ? `<div class="empty"><b style="color:var(--fg)">Your cellar is empty.</b><br>Tap + to add a bottle, or import your list from Settings.<div class="btns" style="margin-top:12px"><button class="btn primary" id="hAdd">Add a bottle</button><button class="btn" id="hImp">Import a CSV</button></div></div>` : ""}
   ${decl.length ? `<div class="row between"><h2>Drink soon</h2><span class="sub">past their peak</span></div><div class="hscroll">${decl.map(hcard).join("")}</div>`:""}
   ${peak.length ? `<div class="row between"><h2>Ready to drink</h2><span class="sub">at their peak</span></div><div class="hscroll">${peak.map(hcard).join("")}</div>`:""}
@@ -521,6 +524,7 @@ function renderHome(t){
   ${unplaced ? `<button class="banner" style="border:0;text-align:left" id="hPlace"><b>${unplaced} bottle${unplaced===1?"":"s"}</b> not yet placed in a rack. Open the cellar to place them.</button>`:""}`;
   el.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openWine(b.dataset.open));
   $("#hAdd",el)?.addEventListener("click",()=>openForm());
+  $("#hPrices",el)?.addEventListener("click",()=>openPriceUpdates());
   $("#hImp",el)?.addEventListener("click",()=>openSettings(true));
   $("#hPlace",el)?.addEventListener("click",()=>go("cellar"));
 }
@@ -772,6 +776,33 @@ function openSheet(build){
   sheetRender = ()=>build($("#sheetBody"));
   sheetRender();
 }
+function fmtDay(d){ const t=new Date(d+(String(d).length===10?"T12:00:00":"")); return isNaN(t)?String(d):t.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"}); }
+function openPriceUpdates(){
+  openSheet(el=>{
+    const list = (S.updates||[]).filter(u=>S.wines[u.wine_id]).sort((a,b)=>Math.abs(b.value-(num(S.wines[b.wine_id].value)||0))-Math.abs(a.value-(num(S.wines[a.wine_id].value)||0)));
+    if(!list.length){ el.innerHTML = `<div class="sheet-head"><h2>Price updates</h2>${closeBtn}</div><div class="empty">All done. No price updates waiting.</div>`; wireClose(el); return; }
+    el.innerHTML = `<div class="sheet-head"><h2>Price updates</h2>${closeBtn}</div>
+    <div class="sub" style="margin-bottom:10px">Prices found at UK shops on ${esc(fmtDay(list[0].checked_at))}. Apply the ones you agree with.</div>
+    <div class="btns" style="margin-bottom:12px"><button class="btn primary" id="puAll">Apply all ${list.length}</button></div>
+    <div class="card">${list.map(u=>{ const w=S.wines[u.wine_id]; const old=num(w.value); const same = old!=null && Math.abs(old-u.value)<0.005 && (w.valueSource||"")===u.source;
+      return `<div class="kv" style="align-items:flex-start"><span style="font-variant-numeric:normal;font-weight:400;flex:1;min-width:0"><b style="font-weight:600">${esc(w.name)}</b>${w.vintage?`, ${esc(w.vintage)}`:""}<br><span class="sub">${old!=null?`${gbp(old)}${w.valueSource?` ${esc(w.valueSource)}`:""}, now `:""}<b style="color:var(--fg)">${gbp(u.value)}</b> ${esc(u.source)}${u.note?`, ${esc(u.note)}`:""}${same?", unchanged":""}</span></span><span class="btns" style="flex:none"><button class="btn sm" data-pa="${u.id}">Apply</button><button class="btn sm" data-ps="${u.id}">Skip</button></span></div>`; }).join("")}</div>`;
+    wireClose(el);
+    const busy = b=>{ b.disabled=true; b.textContent="Saving…"; };
+    el.querySelectorAll("[data-pa]").forEach(b=>b.onclick=async()=>{ busy(b); await applyPriceUpdate(list.find(u=>String(u.id)===b.dataset.pa)); sheetRender&&sheetRender(); render(); });
+    el.querySelectorAll("[data-ps]").forEach(b=>b.onclick=async()=>{ busy(b); await dropPriceUpdate(list.find(u=>String(u.id)===b.dataset.ps)); sheetRender&&sheetRender(); render(); });
+    $("#puAll",el).onclick=async e=>{ busy(e.target); for(const u of list) await applyPriceUpdate(u); toast("Prices updated"); sheetRender&&sheetRender(); render(); };
+  });
+}
+async function applyPriceUpdate(u){
+  const w = S.wines[u.wine_id]; if(!u || !w) return;
+  await save("wines", u.wine_id, {...w, value:u.value, valueSource:u.source, valueSourceUrl:u.url||"", valueCheckedAt:u.checked_at});
+  await dropPriceUpdate(u, "applied");
+}
+async function dropPriceUpdate(u, status="skipped"){
+  if(!u) return;
+  S.updates = (S.updates||[]).filter(x=>x.id!==u.id);
+  try{ if(typeof sb!=="undefined" && sb) await sb.from("price_updates").update({status}).eq("id", u.id); }catch(e){}
+}
 function closeSheet(){ $("#sheetRoot").innerHTML=""; sheetRender=null; document.body.style.overflow=""; }
 document.addEventListener("keydown", e=>{ if(e.key==="Escape" && sheetRender) closeSheet(); });
 const closeBtn = `<button class="iconbtn" data-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
@@ -830,7 +861,7 @@ function openWine(id){
       </div>
       <div class="card"><h3>Value</h3><div class="facts">
         <div><div class="k">Price paid</div><div class="v">${gbp(price)}</div></div>
-        <div><div class="k">Current value</div><div class="v">${gbp(value)} ${gain!=null?`<span style="color:var(${gain>=0?"--good":"--bad"});font-size:13px">${gain>=0?"+":""}${gain}%</span>`:""}</div>${w.valueSource?`<div class="vsrc">${esc(w.valueSource)}</div>`:""}</div>
+        <div><div class="k">Current value</div><div class="v">${gbp(value)} ${gain!=null?`<span style="color:var(${gain>=0?"--good":"--bad"});font-size:13px">${gain>=0?"+":""}${gain}%</span>`:""}</div>${w.valueSource?`<div class="vsrc">${esc(w.valueSource)}</div>`:""}${w.valueCheckedAt?`<div class="vsrc">Checked ${esc(fmtDay(w.valueCheckedAt))}</div>`:""}</div>
         <div><div class="k">My rating</div><div class="stars" id="dStars">${[1,2,3,4,5].map(n=>`<button data-n="${n}" class="${(num(w.rating)||0)>=n?"on":""}" aria-label="${n} star${n>1?"s":""}">★</button>`).join("")}</div></div>
         <div><div class="k">Bottles left</div><div class="v">${q}${w.consumed?` <span class="sub">(${w.consumed} drunk)</span>`:""}</div></div>
       </div></div>
@@ -1013,6 +1044,7 @@ function openForm(id, opts={}){
         grapes: textToGrapes(val("grapes")), serveTemp:num(val("serveTemp")), decant:num(val("decant")),
         location: val("location").trim(), notes: val("notes"),
         taste: Object.fromEntries(["intensity","tannin","sweetness","acidity"].map(k=>[k, +val("t_"+k) || 0])) };
+      if(out.value!=null && (!editing || out.value!==num(S.wines[id].value) || out.valueSource!==(S.wines[id].valueSource||""))) out.valueCheckedAt = new Date().toISOString().slice(0,10);
       if(!editing){ out.addedAt = Date.now(); out.slots = opts.slot ? [opts.slot] : []; out.needsEnrich = true; }
       else if(["drinkFrom","drinkTo","peakFrom","peakTo"].some(k=>JSON.stringify(out[k]??null)!==JSON.stringify(S.wines[id][k]??null))){ out.estimated = false; out.windowSource = "Set by you"; out.windowSourceUrl = ""; }
       if((out.slots||[]).length > out.qty) out.slots = out.slots.slice(0,out.qty);
