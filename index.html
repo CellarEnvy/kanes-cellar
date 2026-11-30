@@ -101,6 +101,9 @@ h2{font-family:var(--font-heading);font-size:22px;font-weight:600;margin:0;lette
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .tagchip{font-size:12px;padding:3px 10px;border-radius:999px;background:var(--surface-2);color:var(--fg)}
+.giftchip{font:inherit;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;border:1px solid var(--accent);background:none;color:var(--accent);cursor:pointer}.giftchip[aria-expanded=true]{background:var(--accent);color:var(--accent-fg)}
+.giftnote{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:14px}
+.wcard .gift{font-size:12px;font-weight:600;color:var(--accent)}
 .loc{font-family:var(--font-body);font-variant-numeric:tabular-nums;font-size:12px;background:var(--surface-2);padding:3px 8px;border-radius:6px}
 /* Wine list */
 .list{display:flex;flex-direction:column;gap:8px}
@@ -260,6 +263,7 @@ const TASTE = [
   {k:"tannin", a:"Smooth", b:"Tannic"},
   {k:"fruit", a:"Fruity", b:"Earthy"},
 ];
+function giftLine(g){ if(!g||!g.from) return ""; const occ=(g.occasion||"").trim(); return `${occ?occ+" from ":"From "}${g.from}${g.when?`, ${g.when}`:""}`; }
 function tasteOf(w){ const t = {...(w.taste||{})}; if(t.body==null && t.intensity) t.body = t.intensity; if(t.dryness==null && t.sweetness) t.dryness = 6 - t.sweetness; return t; }
 const DISC_COL = {Red:"#9b3343",White:"#c9dfa6",Rosé:"#f3b2a8",Sparkling:"#d3e3a4",Orange:"#e8a05a",Sweet:"#e0be63",Fortified:"#6e2231"};
 const TYPE_COL = {Red:"#7d2233",White:"#e6d78f",Rosé:"#eea69c",Sparkling:"#d8cb7a",Orange:"#df9346",Sweet:"#c79a2c",Fortified:"#4f1620"};
@@ -571,7 +575,7 @@ function filtered(){
 }
 function wcard(w){
   const locs = (w.slots||[]).slice(0,2).map(slotName).join(", ") + ((w.slots||[]).length>2?"…":"");
-  return `<button class="wcard" data-open="${esc(w.id)}">${art(w,"sm")}<div class="body"><div class="name">${esc(w.name)}</div><div class="meta">${esc([w.producer,w.region].filter(Boolean).join(", "))}</div><div class="meta">${locs ? `<span class="loc">${esc(locs)}</span>` : esc(w.location||"")}</div></div>
+  return `<button class="wcard" data-open="${esc(w.id)}">${art(w,"sm")}<div class="body"><div class="name">${esc(w.name)}</div>${w.gift&&w.gift.from?`<div class="gift">Gifted</div>`:""}<div class="meta">${esc([w.producer,w.region].filter(Boolean).join(", "))}</div><div class="meta">${locs ? `<span class="loc">${esc(locs)}</span>` : esc(w.location||"")}</div></div>
   <div class="side"><span class="vint">${esc(w.vintage||"NV")}</span><span class="qty">${(num(w.qty)||0)===0?"Finished":"×"+esc(w.qty)}</span>${phasePill(w)}</div></button>`;
 }
 function renderWines(){
@@ -861,7 +865,7 @@ function openWine(id){
     const t = tasteOf(w);
     el.innerHTML = `<div class="sheet-head"><h2 class="sub" style="font-family:var(--font-body);font-size:13px;font-weight:400">${esc(w.type||"Wine")}, ${esc(w.size||"75cl")}</h2><button class="btn sm" id="dEdit">Edit</button>${closeBtn}</div>
     <div class="stack">
-      <div class="hero"><div style="position:relative;flex:none">${art(w,"lg")}<label class="photo-btn" for="dPhoto" aria-label="${w.photo?"Change photo":"Add a photo"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></label><input type="file" id="dPhoto" accept="image/*" capture="environment" hidden></div><div class="t"><div class="prod">${esc(w.producer||"")}</div><div class="nm">${esc(w.name)}</div><div class="sub">${esc([w.region,w.country].filter(Boolean).join(", "))}</div><div class="row" style="gap:8px;flex-wrap:wrap"><span style="font-family:var(--font-heading);font-weight:600;font-size:20px">${esc(w.vintage||"NV")}</span>${phasePill(w)}<span class="qty">${q} bottle${q===1?"":"s"}</span></div></div></div>
+      <div class="hero"><div style="position:relative;flex:none">${art(w,"lg")}<label class="photo-btn" for="dPhoto" aria-label="${w.photo?"Change photo":"Add a photo"}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg></label><input type="file" id="dPhoto" accept="image/*" capture="environment" hidden></div><div class="t"><div class="prod">${esc(w.producer||"")}</div><div class="nm">${esc(w.name)}</div><div class="sub">${esc([w.region,w.country].filter(Boolean).join(", "))}</div><div class="row" style="gap:8px;flex-wrap:wrap"><span style="font-family:var(--font-heading);font-weight:600;font-size:20px">${esc(w.vintage||"NV")}</span>${phasePill(w)}<span class="qty">${q} bottle${q===1?"":"s"}</span>${w.gift&&w.gift.from?`<button type="button" class="giftchip" id="dGift" aria-expanded="false" aria-controls="dGiftNote">Gifted</button>`:""}</div></div></div>${w.gift&&w.gift.from?`<div class="giftnote" id="dGiftNote" hidden>${esc(giftLine(w.gift))}</div>`:""}
       <div class="btns"><button class="btn primary" id="dDrink" ${q?"":"disabled"}>Drink one</button><button class="btn" id="dPlus">Add a bottle</button></div>
       <div class="card"><h3>Aging</h3><div class="facts" style="margin-bottom:10px"><div><div class="k">Drink</div><div class="v">${w.drinkFrom&&w.drinkTo?esc(w.drinkFrom)+"–"+esc(w.drinkTo):"–"}</div></div><div><div class="k">Apogee</div><div class="v">${apogeeText(w)}</div></div></div><div class="curve">${curveSVG(w)}</div>${w.windowSource?`<div class="legendnote" style="margin-top:8px">Window source: ${esc(w.windowSource)}${w.windowSourceUrl&&/^https:\/\//.test(w.windowSourceUrl)?`, <a href="${esc(w.windowSourceUrl)}" target="_blank" rel="noopener" style="color:var(--accent)">view</a>`:""}</div>`:w.estimated?`<div class="legendnote" style="margin-top:8px">Drinking window is an estimate. Tap Edit to set your own.</div>`:""}</div>
       <div class="card"><h3>Where it's stored</h3>
@@ -888,6 +892,7 @@ function openWine(id){
     </div>`;
     wireClose(el);
     $("#dEdit",el).onclick=()=>openForm(id);
+    if($("#dGift",el)) $("#dGift",el).onclick=e=>{ const n=$("#dGiftNote",el), open=n.hidden; n.hidden=!open; e.currentTarget.setAttribute("aria-expanded", String(open)); };
     $("#dPhoto",el).onchange=e=>{ const f=e.target.files[0]; if(f) setWinePhoto(id,f); e.target.value=""; };
     $("#dDrink",el).onclick=()=>drinkOne(id);
     $("#dPlus",el).onclick=()=>save("wines",id,{...w0, qty:q+1});
@@ -993,12 +998,13 @@ function openForm(id, opts={}){
         <div class="grid">${f("drinkFrom","Drink from",'inputmode="numeric"')}${f("drinkTo","Drink until",'inputmode="numeric"')}${f("peakFrom","Peak from (optional)",'inputmode="numeric"')}${f("peakTo","Peak until (optional)",'inputmode="numeric"')}</div>
         <div class="row between"><span class="legendnote" id="phNote"></span><button type="button" class="btn sm" id="fSuggest">Suggest a window</button></div></div>
       <div class="grid">
-        <div class="field full"><label for="f_tags">Tags (comma separated)</label><input id="f_tags" name="tags" value="${esc((w.tags||[]).join(", "))}" placeholder="gift, special occasion, BBQ"></div>
+        <div class="field full"><label for="f_tags">Tags (comma separated)</label><input id="f_tags" name="tags" value="${esc((w.tags||[]).join(", "))}" placeholder="special occasion, BBQ"></div>
         <div class="field full"><label for="f_grapes">Grapes (with % if known)</label><input id="f_grapes" name="grapes" value="${esc(grapesToText(w.grapes))}" placeholder="Tempranillo 80%, Graciano 20%"></div>
         ${f("serveTemp","Serving temp (°C)",'inputmode="numeric"')}
         ${f("decant","Decanting (minutes)",'inputmode="numeric"')}
         ${f("location","Storage note",'placeholder="e.g. box in the garage"',true)}
       </div>
+      <div class="card"><h3>Gift</h3><label class="row" style="gap:10px;font-size:15px"><input type="checkbox" id="f_isGift" ${w.gift&&w.gift.from?"checked":""}> This was a gift</label><div class="grid" id="fGift" style="margin-top:10px" ${w.gift&&w.gift.from?"":"hidden"}><div class="field full"><label for="f_giftFrom">From</label><input id="f_giftFrom" name="giftFrom" value="${esc((w.gift||{}).from||"")}" placeholder="e.g. Mum"></div><div class="field"><label for="f_giftOcc">Occasion</label><input id="f_giftOcc" name="giftOcc" value="${esc((w.gift||{}).occasion||"")}" placeholder="e.g. Xmas present"></div><div class="field"><label for="f_giftWhen">When</label><input id="f_giftWhen" name="giftWhen" value="${esc((w.gift||{}).when||"")}" placeholder="e.g. Dec 2025"></div></div></div>
       <div class="card"><h3>Taste</h3><div class="stack" style="gap:12px">${TASTE.map(x=>{const v=tasteOf(w)[x.k]||0;return `<div class="field"><div class="tlab"><label for="f_t_${x.k}">${x.a}</label><b id="tv_${x.k}">${v||"Not set"}</b><span>${x.b}</span></div><input type="range" min="0" max="5" step="1" id="f_t_${x.k}" name="t_${x.k}" value="${v}" aria-label="${x.a} to ${x.b}"></div>`;}).join("")}<div class="sub">Slide to 0 to leave a scale unset.</div></div></div>
       <div class="card row" style="gap:12px"><span id="fPhotoPrev">${art(w,"md")}</span><div class="stack" style="gap:6px;flex:1;min-width:0"><b style="font-size:14px">Bottle photo</b><span class="legendnote" id="fPhotoNote">${w.photo?"Tap to change the photo.":"Shown instead of the icon. A label scan is used automatically."}</span><label class="btn sm" for="f_photo" style="align-self:flex-start">${w.photo?"Change photo":"Add a photo"}</label><input type="file" id="f_photo" accept="image/*" capture="environment" hidden></div></div>
       <div class="field"><label for="f_notes">Notes</label><textarea id="f_notes" name="notes">${esc(w.notes||"")}</textarea></div>
@@ -1011,6 +1017,7 @@ function openForm(id, opts={}){
     const setv = (k,v) => { if(v==null||v==="") return; if(form.elements[k]) form.elements[k].value = v; };
     const updPh = ()=>{ const p = phaseOf({drinkFrom:val("drinkFrom"),drinkTo:val("drinkTo"),peakFrom:val("peakFrom"),peakTo:val("peakTo")}); $("#phNote",el).innerHTML = p ? `Now: <b class="ph-${p}">${p}</b>, apogee ${apogeeText({drinkFrom:val("drinkFrom"),drinkTo:val("drinkTo"),peakFrom:val("peakFrom"),peakTo:val("peakTo")})}` : "Phase appears once both years are set."; };
     ["drinkFrom","drinkTo","peakFrom","peakTo"].forEach(k=>form.elements[k].addEventListener("input",updPh)); updPh();
+    $("#f_isGift",el).onchange=e=>{ $("#fGift",el).hidden=!e.target.checked; if(e.target.checked) $("#f_giftFrom",el).focus(); };
     TASTE.forEach(({k})=>form.elements["t_"+k].addEventListener("input",e=>$("#tv_"+k,el).textContent=+e.target.value||"Not set"));
     $("#fSuggest",el).onclick=()=>{ const s=suggestWindow(val("type"), val("vintage")); setv("drinkFrom",s.drinkFrom); setv("drinkTo",s.drinkTo); updPh(); };
     const apply = d => {
@@ -1054,7 +1061,8 @@ function openForm(id, opts={}){
         tags: val("tags").split(",").map(s=>s.trim().replace(/^#/,"")).filter(Boolean),
         grapes: textToGrapes(val("grapes")), serveTemp:num(val("serveTemp")), decant:num(val("decant")),
         location: val("location").trim(), notes: val("notes"),
-        taste: Object.fromEntries(TASTE.map(({k})=>[k, +val("t_"+k) || 0])) };
+        taste: Object.fromEntries(TASTE.map(({k})=>[k, +val("t_"+k) || 0])),
+        gift: $("#f_isGift",el).checked && val("giftFrom").trim() ? {from:val("giftFrom").trim(), occasion:val("giftOcc").trim(), when:val("giftWhen").trim()} : null };
       if(out.value!=null && (!editing || out.value!==num(S.wines[id].value) || out.valueSource!==(S.wines[id].valueSource||""))) out.valueCheckedAt = new Date().toISOString().slice(0,10);
       if(editing && TASTE.some(({k})=>(out.taste[k]||0)!==(tasteOf(S.wines[id])[k]||0))){ out.tasteSource = "Set by you."; out.tasteSourceUrl = ""; out.tasteInferred = []; }
       if(!editing){ out.addedAt = Date.now(); out.slots = opts.slot ? [opts.slot] : []; out.needsEnrich = true; }
