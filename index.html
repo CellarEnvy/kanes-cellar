@@ -241,6 +241,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
     <section class="view" id="view-wines" hidden></section>
     <section class="view" id="view-cellar" hidden></section>
     <section class="view" id="view-calendar" hidden></section>
+    <section class="view" id="view-pick" hidden></section>
     <section class="view" id="view-stats" hidden></section>
   </main>
 </div>
@@ -248,6 +249,7 @@ form .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   <button data-tab="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>Home</button>
   <button data-tab="wines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M10 2h4v4c0 1 2 2 2 5v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V11c0-3 2-4 2-5z"/><path d="M8 14h8"/></svg>Wines</button>
   <button data-tab="cellar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="2"/><circle cx="15.5" cy="8.5" r="2"/><circle cx="8.5" cy="15.5" r="2"/><circle cx="15.5" cy="15.5" r="2"/></svg>Cellar</button>
+  <button data-tab="pick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l-.6 5.5a4.4 4.4 0 0 1-8.8 0z"/><path d="M12 13v7M8 21h8"/></svg>Pick</button>
   <button data-tab="calendar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendar</button>
   <button data-tab="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20V12M12 20V5M19 20v-8"/></svg>Stats</button>
 </div></nav>
@@ -520,6 +522,7 @@ function render(){
   if(tab==="wines") renderWines();
   if(tab==="cellar") renderCellar();
   if(tab==="calendar") renderCalendar();
+  if(tab==="pick") renderPicker();
   if(tab==="stats") renderStats(t);
   if(sheetRender) sheetRender();
 }
@@ -855,32 +858,37 @@ function pickRank(ws, P){
   const fit = w => { if(!P.taste) return 0; const t = tasteOf(w); return Object.entries(P.taste).reduce((d,[k,[a,b]])=>d+Math.abs((t[k]||0)-(a+b)/2),0); };
   return [...ws].sort((a,b)=> urg(a)-urg(b) || fit(a)-fit(b) || (num(a.drinkTo)||9999)-(num(b.drinkTo)||9999));
 }
-function openPicker(){
+let PKR = null;
+function openPicker(){ PKR = null; go("pick"); }
+function renderPicker(){ if(PKR) return PKR(); startPicker(); }
+function startPicker(){
   const P = {types:new Set(), price:null, phases:null, taste:null, vint:null, countries:null, grapes:null};
   let step = 0, draft = null, done = false;
   const pool = () => inStock();
   const left = (upto, extra) => pool().filter(w => pickMatch(w, extra ? {...P, ...extra} : P, upto));
-  openSheet(el=>{
+  let commit = null, resUpto = 0, seen = false;
+  const build = el=>{
     const before = left(step);
-    const head = t => `<div class="sheet-head"><h2>${t}</h2>${closeBtn}</div>`;
-    const foot = (canNext, skippable=true) => `<div class="row between" style="margin-top:16px;gap:8px">${step>0?`<button class="btn" id="pkBack" style="flex:0 0 auto">Back</button>`:"<span></span>"}<div class="row" style="gap:8px">${skippable?`<button class="btn" id="pkSkip">Skip</button>`:""}<button class="btn primary" id="pkNext" ${canNext?"":"disabled"}>Next</button></div></div>`;
+    const head = t => `<div class="row between" style="margin-bottom:6px"><h2 style="margin:0">${t}</h2>${step>0||done?`<button type="button" class="btn sm" id="pkReset">Start again</button>`:""}</div>`;
+    const foot = (canNext, skippable=true) => `<div class="row between" style="margin-top:16px;gap:8px">${step>0?`<button class="btn" id="pkBack" style="flex:0 0 auto">Back</button>`:"<span></span>"}<div class="row" style="gap:8px">${skippable?`<button class="btn" id="pkSkip">Skip</button>`:""}<button class="btn primary" id="pkNext" ${canNext?"":"disabled"}>Next</button></div></div><button type="button" class="btn" id="pkSee" style="width:100%;margin-top:10px" ${step===0&&!canNext?"disabled":""}>See results</button>`;
     const count = n => `<div class="sub" style="margin-bottom:12px">${n} bottle${n===1?"":"s"} match so far.</div>`;
-    if(done || step >= PICK_STEPS.length){
-      const res = pickRank(left(PICK_STEPS.length), P), best = res.slice(0,2), rest = res.slice(2);
+    if(done){
+      const res = pickRank(left(resUpto), P), best = seen ? res : res.slice(0,2), rest = seen ? [] : res.slice(2);
       const why = w => { const ph = phaseOf(w), bits = [ph ? ph + (w.drinkTo ? `, drink by ${w.drinkTo}` : "") : "No drinking window"]; const v = num(w.value); if(v!=null) bits.push(gbp(v)+" now"); if(w.gift&&w.gift.from) bits.push("gift from "+w.gift.from); return bits.join(", "); };
       const card = w => `<button class="wcard" data-open="${esc(w.id)}" style="box-shadow:none;border:1px solid var(--line)">${art(w,"sm")}<div class="body"><div class="name">${esc(w.name)}</div><div class="meta">${esc([w.producer, w.vintage||"NV"].filter(Boolean).join(", "))}</div><div class="meta">${esc(why(w))}</div></div></button>`;
-      el.innerHTML = `${head(res.length ? (best.length===1 ? "Your bottle" : "Your best two") : "Nothing matches")}
-        ${res.length ? `<div class="sub" style="margin-bottom:12px">${res.length<=2 ? "Only these match, so I stopped asking." : "Chosen from "+res.length+" matches, drink-soonest first, then closest to your taste."}</div><div class="stack" style="gap:8px">${best.map(card).join("")}</div>
+      el.innerHTML = `${head(!res.length ? "Nothing matches" : seen ? `${res.length} match${res.length===1?"":"es"}` : best.length===1 ? "Your bottle" : "Your best two")}
+        ${res.length ? `<div class="sub" style="margin-bottom:12px">${seen ? "Pick one yourself. Drink-soonest first, then closest to your taste." : res.length<=2 ? "Only these match, so I stopped asking." : "Chosen from "+res.length+" matches, drink-soonest first, then closest to your taste."}</div><div class="stack" style="gap:8px">${best.map(card).join("")}</div>
         ${rest.length ? `<details style="margin-top:14px"><summary class="sub">Show the other ${rest.length}</summary><div class="stack" style="gap:8px;margin-top:8px">${rest.map(card).join("")}</div></details>`:""}` : `<div class="sub">No bottle in the cellar fits all of that. Go back and loosen a step.</div>`}
         <div class="btns" style="margin-top:16px"><button class="btn" id="pkBack">Back</button><button class="btn primary" id="pkAgain">Start again</button></div>`;
       wireClose(el);
       el.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>openWine(b.dataset.open));
-      $("#pkAgain",el).onclick=()=>{ closeSheet(); openPicker(); };
-      $("#pkBack",el).onclick=()=>{ done=false; step=Math.min(step, PICK_STEPS.length)-1; draft=null; sheetRender(); };
+      $("#pkAgain",el).onclick=()=>{ PKR=null; renderPicker(); window.scrollTo(0,0); };
+      $("#pkBack",el).onclick=()=>{ done=false; if(!seen) step=Math.min(step, PICK_STEPS.length)-1; seen=false; draft=null; PKR(); };
+      $("#pkReset",el)?.addEventListener("click",()=>{ PKR=null; renderPicker(); });
       return;
     }
     const s = PICK_STEPS[step];
-    const next = () => { step++; draft=null; const n = left(step).length; if(n <= 2) done = true; sheetRender(); };
+    const next = () => { step++; draft=null; const n = left(step).length; if(n <= 2 || step >= PICK_STEPS.length){ done = true; seen = false; resUpto = step; } PKR(); };
     const chips = (opts, sel, key) => `<div class="row" style="flex-wrap:wrap;gap:8px">${opts.map(o=>`<button type="button" class="chip" data-${key}="${esc(o.v)}" aria-pressed="${sel.has(o.v)}" ${o.n?"":"disabled style=\"opacity:.4\""}>${esc(o.l||o.v)} <span class="sub" style="color:inherit;opacity:.75">${o.n}</span></button>`).join("")}</div>`;
     const dual = (id, lo, hi, a, b, fmt, aria, ends=true) => `<div class="dualwrap"><div class="tlab"><span>${ends?fmt(lo):""}</span><b id="${id}_v">${a===b?fmt(a):fmt(a)+" to "+fmt(b)}</b><span>${ends?fmt(hi):""}</span></div><div class="dual" id="${id}" style="--a:${hi>lo?(a-lo)/(hi-lo):0};--b:${hi>lo?(b-lo)/(hi-lo):1}"><div class="track"><i></i></div><input type="range" min="${lo}" max="${hi}" step="1" value="${a}" aria-label="${aria}, lowest"><input type="range" min="${lo}" max="${hi}" step="1" value="${b}" aria-label="${aria}, highest"></div></div>`;
     const wireDual = (id, fmt, cb) => { const d=$("#"+id,el); if(!d) return; const [x,y]=d.querySelectorAll("input"), lo=+x.min, hi=+x.max;
@@ -889,10 +897,10 @@ function openPicker(){
     if(s==="type"){
       const opts = PICK_TYPES.map(t=>({v:t, n:before.filter(w=>pickType(w)===t).length}));
       el.innerHTML = `${head("Pick a bottle")}<div class="sub" style="margin-bottom:12px">What kind of wine? Pick one or more.</div>${chips(opts, P.types, "t")}${foot(P.types.size>0, false)}`;
-      el.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{ const t=b.dataset.t; P.types.has(t)?P.types.delete(t):P.types.add(t); sheetRender(); });
+      el.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{ const t=b.dataset.t; P.types.has(t)?P.types.delete(t):P.types.add(t); PKR(); });
     }
     if(s==="price"){
-      draft = draft || {mode:null};
+      draft = draft || (P.price ? {...P.price} : {mode:null});
       const vals = m => before.map(w=>num(m==="paid"?w.price:w.value)).filter(v=>v!=null);
       const nIn = () => left(step+1,{price:{mode:draft.mode,lo:draft.lo,hi:draft.hi}}).length;
       let body = `<div class="sub" style="margin-bottom:12px">Filter by what you paid or what it's worth now.</div>${count(before.length)}<div class="seg" style="margin-bottom:14px">${[["paid","Price paid"],["now","Price now"]].map(([m,l])=>`<button type="button" data-m="${m}" aria-pressed="${draft.mode===m}">${l}</button>`).join("")}</div>`;
@@ -903,21 +911,21 @@ function openPicker(){
           body += `${dual("pkP",lo,hi,draft.lo,draft.hi,x=>"£"+x,"Price")}<div class="sub" style="margin-top:8px" id="pkN">${nIn()} bottle${nIn()===1?"":"s"} in this range${draft.mode==="paid"?" (gifts have no price paid)":""}.</div>`; }
       }
       el.innerHTML = `${head("Price")}${body}${foot(draft.mode && draft.lo!=null && nIn()>0)}`;
-      el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{ draft={mode:b.dataset.m}; sheetRender(); });
+      el.querySelectorAll("[data-m]").forEach(b=>b.onclick=()=>{ draft={mode:b.dataset.m}; PKR(); });
       wireDual("pkP", x=>"£"+x, (a,b)=>{ draft.lo=a; draft.hi=b; const n=nIn(); $("#pkN",el).textContent=`${n} bottle${n===1?"":"s"} in this range.`; $("#pkNext",el).disabled=!n; });
       $("#pkSkip",el).onclick=()=>{ P.price=null; next(); };
-      $("#pkNext",el).onclick=()=>{ P.price={mode:draft.mode,lo:draft.lo,hi:draft.hi}; next(); };
+      commit=()=>{ P.price={mode:draft.mode,lo:draft.lo,hi:draft.hi}; }; $("#pkNext",el).onclick=()=>{ commit(); next(); };
     }
     if(s==="phase"){
-      draft = draft || new Set(["Decline"].filter(p=>before.some(w=>phaseOf(w)===p)));
+      draft = draft || (P.phases ? new Set(P.phases) : new Set(["Decline"].filter(p=>before.some(w=>phaseOf(w)===p))));
       const opts = PICK_PHASES.map(p=>({v:p, n:before.filter(w=>phaseOf(w)===p).length}));
       el.innerHTML = `${head("Drinking stage")}<div class="sub" style="margin-bottom:12px">Bottles in decline are picked already, as they need drinking. Add any others.</div>${count(before.length)}${chips(opts, draft, "p")}${foot(draft.size>0 && left(step+1,{phases:draft}).length>0)}`;
-      el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ const p=b.dataset.p; draft.has(p)?draft.delete(p):draft.add(p); sheetRender(); });
+      el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{ const p=b.dataset.p; draft.has(p)?draft.delete(p):draft.add(p); PKR(); });
       $("#pkSkip",el).onclick=()=>{ P.phases=null; next(); };
-      $("#pkNext",el).onclick=()=>{ P.phases=new Set(draft); next(); };
+      commit=()=>{ P.phases=new Set(draft); }; $("#pkNext",el).onclick=()=>{ commit(); next(); };
     }
     if(s==="taste"){
-      draft = draft || Object.fromEntries(TASTE.map(x=>[x.k,[1,5]]));
+      draft = draft || Object.fromEntries(TASTE.map(x=>[x.k,(P.taste&&P.taste[x.k])||[1,5]]));
       const active = () => { const o = Object.fromEntries(Object.entries(draft).filter(([k,[a,b]])=>a>1||b<5)); return Object.keys(o).length ? o : null; };
       const nIn = () => left(step+1,{taste:active()}).length;
       el.innerHTML = `${head("Taste")}<div class="sub" style="margin-bottom:12px">Drag both ends of a scale to set a range. Leave a scale at full width to ignore it.</div>
@@ -925,34 +933,38 @@ function openPicker(){
         <div class="sub" style="margin-top:10px" id="pkN">${nIn()} bottle${nIn()===1?"":"s"} fit this.</div>${foot(!!active() && nIn()>0)}`;
       TASTE.forEach(x=>wireDual("pkT_"+x.k, v=>v, (a,b)=>{ draft[x.k]=[a,b]; const n=nIn(); $("#pkN",el).textContent=`${n} bottle${n===1?"":"s"} fit this.`; $("#pkNext",el).disabled=!(active() && n); }));
       $("#pkSkip",el).onclick=()=>{ P.taste=null; next(); };
-      $("#pkNext",el).onclick=()=>{ P.taste=active(); next(); };
+      commit=()=>{ P.taste=active(); }; $("#pkNext",el).onclick=()=>{ commit(); next(); };
     }
     if(s==="vintage"){
       const v = before.map(w=>num(w.vintage)).filter(Boolean);
-      if(!v.length){ step++; done = left(step).length<=2; return sheetRender(); }
-      const lo=Math.min(...v), hi=Math.max(...v); draft = draft || {lo, hi};
+      if(!v.length){ step++; if(left(step).length<=2 || step>=PICK_STEPS.length){ done=true; seen=false; resUpto=step; } return PKR(); }
+      const lo=Math.min(...v), hi=Math.max(...v); draft = draft || (P.vint ? {...P.vint} : {lo, hi});
       const nIn = () => left(step+1,{vint:draft}).length;
       el.innerHTML = `${head("Vintage")}${count(before.length)}${dual("pkV",lo,hi,draft.lo,draft.hi,x=>x,"Vintage")}<div class="sub" style="margin-top:8px" id="pkN">${nIn()} bottle${nIn()===1?"":"s"} in this range (non-vintage bottles are left out).</div>${foot(nIn()>0)}`;
       wireDual("pkV", x=>x, (a,b)=>{ draft={lo:a,hi:b}; const n=nIn(); $("#pkN",el).textContent=`${n} bottle${n===1?"":"s"} in this range.`; $("#pkNext",el).disabled=!n; });
       $("#pkSkip",el).onclick=()=>{ P.vint=null; next(); };
-      $("#pkNext",el).onclick=()=>{ P.vint={...draft}; next(); };
+      commit=()=>{ P.vint={...draft}; }; $("#pkNext",el).onclick=()=>{ commit(); next(); };
     }
     if(s==="country" || s==="style"){
-      draft = draft || new Set();
+      draft = draft || new Set((s==="country"?P.countries:P.grapes)||[]);
       const vals = s==="country" ? before.map(w=>[w.country||""]) : before.map(w=>(w.grapes||[]).map(g=>g.name));
       const counts = {}; vals.forEach(list=>new Set(list.filter(Boolean)).forEach(x=>counts[x]=(counts[x]||0)+1));
       const opts = Object.entries(counts).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).map(([v,n])=>({v,n}));
       const key = s==="country" ? "countries" : "grapes";
       const n = left(step+1,{[key]:draft.size?draft:null}).length;
       el.innerHTML = `${head(s==="country"?"Country":"Style")}<div class="sub" style="margin-bottom:12px">${s==="country"?"Pick any number of countries.":"Pick any number of grapes."}</div>${count(before.length)}${opts.length?chips(opts, draft, "c"):`<div class="sub">None of these bottles has this filled in.</div>`}${foot(draft.size>0 && n>0)}`;
-      el.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{ const c=b.dataset.c; draft.has(c)?draft.delete(c):draft.add(c); sheetRender(); });
+      el.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{ const c=b.dataset.c; draft.has(c)?draft.delete(c):draft.add(c); PKR(); });
       $("#pkSkip",el).onclick=()=>{ P[key]=null; next(); };
-      $("#pkNext",el).onclick=()=>{ P[key]=new Set(draft); next(); };
+      commit=()=>{ P[key]=new Set(draft); }; $("#pkNext",el).onclick=()=>{ commit(); next(); };
     }
     wireClose(el);
-    $("#pkBack",el)?.addEventListener("click",()=>{ step--; draft=null; sheetRender(); });
-    if(s==="type") $("#pkNext",el).onclick=next;
-  });
+    $("#pkBack",el)?.addEventListener("click",()=>{ step--; draft=null; PKR(); });
+    $("#pkReset",el)?.addEventListener("click",()=>{ PKR=null; renderPicker(); });
+    $("#pkSee",el)?.addEventListener("click",()=>{ const ok = !$("#pkNext",el).disabled; if(ok && commit) commit(); resUpto = ok ? step+1 : step; done = true; seen = true; PKR(); window.scrollTo(0,0); });
+    if(s==="type"){ commit=()=>{}; $("#pkNext",el).onclick=next; }
+  };
+  PKR = ()=>build($("#view-pick"));
+  PKR();
 }
 
 
@@ -1462,7 +1474,7 @@ async function exportCSV(){
 }
 
 // ---------- boot ----------
-try{ const t = localStorage.getItem("kc-tab"); if(t && ["home","wines","cellar","calendar","stats"].includes(t)) tab=t; }catch(e){}
+try{ const t = localStorage.getItem("kc-tab"); if(t && ["home","wines","cellar","pick","calendar","stats"].includes(t)) tab=t; }catch(e){}
 go(tab);
 initStore();
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
